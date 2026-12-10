@@ -31,22 +31,22 @@
   "ble_wheel": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 0.36404376570336,
-    "median_m": 0.2471586906630422,
-    "p90_m": 0.5565004468591421,
-    "final_error_m": 0.5472427631352161,
-    "heading_rmse_deg": 7.397807181694462,
-    "common_grid_rmse_m": 0.25323258611334115
+    "rmse_m": 0.43327381701495166,
+    "median_m": 0.3029899036323574,
+    "p90_m": 0.7468863385285363,
+    "final_error_m": 0.442923352249708,
+    "heading_rmse_deg": 8.373473481183343,
+    "common_grid_rmse_m": 0.2825055645436335
   },
   "fused": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 0.26611808117400665,
-    "median_m": 0.2289050407362332,
-    "p90_m": 0.3779664370690331,
-    "final_error_m": 0.511668187743621,
-    "heading_rmse_deg": 4.9374159587712985,
-    "common_grid_rmse_m": 0.23812104705635975
+    "rmse_m": 0.3269009887143297,
+    "median_m": 0.2754465885407495,
+    "p90_m": 0.507980792053871,
+    "final_error_m": 0.36501763883756827,
+    "heading_rmse_deg": 4.731552725739353,
+    "common_grid_rmse_m": 0.2529976654589459
   },
   "imu_only": {
     "availability": 1.0,
@@ -59,16 +59,25 @@
     "common_grid_rmse_m": 1.9107698598278104
   },
   "diagnostics": {
-    "position_nees_mean": 0.9527530858063488,
+    "position_nees_mean": 0.6214539341246265,
     "position_95pct_ellipse_coverage": 1.0,
-    "mean_nis_before_gating": 1.0553627896791702,
-    "rejection_fraction": 0.001176470588235294,
+    "mean_nis_before_gating": 1.0365926916373023,
+    "rejection_fraction": 0.002352941176470588,
     "late_packets": 0,
     "unknown_ids": 0,
     "stale_intervals": 0,
     "max_radio_gap_s": 20.15,
     "recovery_after_45s_below_1p5m_for_2s": 0.0,
-    "minimum_covariance_eigenvalue": 2.603917492105837e-05,
+    "minimum_covariance_eigenvalue": 2.678012760148372e-05,
+    "slip_detected_s": 0.0,
+    "beacon_offsets_db": {
+      "B01": -0.5750756164895252,
+      "B02": 0.011932747784354493,
+      "B03": 0.48578933713916433,
+      "B04": -0.43040982126156824
+    },
+    "pose_searches": 0,
+    "handover_times_s": [],
     "common_grid_availability": 0.7508007687379885
   }
 }
