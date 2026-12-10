@@ -2,6 +2,7 @@ import copy
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
@@ -9,7 +10,7 @@ sys.path.insert(0,str(ROOT/'src'))
 from localization.models import motion,rssi_model
 from localization.events import load_config,estimator_config,event,validate
 from localization.calibration import generate_samples,fit
-from localization.ekf import LocalizationEKF
+from localization.ekf import LocalizationEKF,POSE
 from localization.replay import FusionEngine,replay,MODES
 from localization.simulation import generate
 
@@ -101,8 +102,8 @@ class LocalizationTests(unittest.TestCase):
                 e=events[index]; index+=1
                 if e['t']>=2: streaming.process(e)
             streaming.advance(t)
-            np.testing.assert_allclose(streaming.filters['fused'].x,states['fused'][i])
-            np.testing.assert_allclose(streaming.filters['fused'].P,cov[i])
+            np.testing.assert_allclose(streaming.filters['fused'].x[:POSE],states['fused'][i])
+            np.testing.assert_allclose(streaming.filters['fused'].pose_covariance(),cov[i])
 
     def test_outage_has_missing_ble_and_finite_fusion(self):
         c=copy.deepcopy(self.c); c['duration_s']=48
@@ -112,6 +113,58 @@ class LocalizationTests(unittest.TestCase):
         self.assertTrue(np.isnan(states['ble_only'][outage,:2]).all())
         self.assertTrue(np.isfinite(states['fused']).all())
         self.assertGreater(np.linalg.eigvalsh(cov).min(),0)
+
+    def rssi(self,x,b):
+        p=self.cal['beacons'][b['id']]
+        return rssi_model(x,b['xyz'],self.ec['receiver_z_m'],p['p0_dbm'],p['n'])[0]
+
+    def test_offset_states_absorb_systematic_bias(self):
+        f=LocalizationEKF(self.ec,self.cal); start=f.x[:3].copy()
+        for _ in range(60):
+            for b in self.ec['beacons']: f.update(b['id'],self.rssi(start,b)-4)
+        np.testing.assert_allclose(list(f.offsets().values()),-4,atol=.3)
+        self.assertLess(np.linalg.norm(f.x[:2]-start[:2]),.1)
+        self.assertGreater(np.linalg.eigvalsh(f.P).min(),0)
+
+    def test_outliers_lose_influence_and_a_persistent_step_reopens_the_offset(self):
+        b=self.ec['beacons'][0]; j=POSE
+        f=LocalizationEKF(self.ec,self.cal); z=self.rssi(f.x,b)
+        for _ in range(60): f.update('B01',z)
+        S=f.P[j,j]+self.cal['beacons']['B01']['variance_dbm2']
+        def shift(size):
+            g=copy.deepcopy(f); self.assertTrue(g.update('B01',z+size*np.sqrt(S))); return g.x[j]-f.x[j]
+        self.assertLess(shift(3.)/shift(1.),2.5)  # Linear updates would give 3.
+        settled=f.P[j,j]
+        for _ in range(self.ec['filter']['offset_reopen_count']): self.assertFalse(f.update('B01',z-12))
+        self.assertGreater(f.P[j,j],settled+10)
+        for _ in range(20): f.update('B01',z-12)
+        self.assertAlmostEqual(f.offsets()['B01'],-12,delta=1)
+
+    def test_slip_detected_only_when_encoder_and_gyro_disagree(self):
+        c=copy.deepcopy(self.c); c['duration_s']=45
+        for scenario,low,high in [('nominal',0,.5),('gyro_bias',0,.5),('wheel_slip',13,17)]:
+            _,events,truth=generate(c,1000,scenario)
+            _,_,_,eng=replay(self.ec,self.cal,events,truth[:,0])
+            self.assertTrue(low<=eng.slip_time<=high,(scenario,eng.slip_time))
+
+    def test_recovery_from_backwards_start(self):
+        _,events,truth=generate(self.c,1000)
+        final={}
+        for enabled in [False,True]:
+            ec=copy.deepcopy(self.ec); ec['start'][2]+=np.pi; ec['recovery']['enabled']=enabled
+            times,states,cov,eng=replay(ec,self.cal,events,truth[:,0])
+            final[enabled]=np.linalg.norm(states['fused'][-1,:2]-truth[-1,1:3])
+            self.assertGreater(np.linalg.eigvalsh(cov).min(),0)
+        self.assertGreater(final[False],1.5); self.assertLess(final[True],1.5)
+        self.assertTrue(eng.recovery.handovers)
+        _,_,_,eng=replay(self.ec,self.cal,events,truth[:,0])
+        self.assertEqual(eng.recovery.handovers,[])
+
+    def test_invalid_recovery_bounds(self):
+        c=copy.deepcopy(self.c); c['recovery']['bounds_m']=[1,-1,0,2]
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'config.json'; path.write_text(json.dumps(c))
+            with self.assertRaises(ValueError): load_config(path)
 
     def test_invalid_events(self):
         with self.assertRaises(ValueError): validate(event(-1,0,'ble',{'beacon_id':'B01','rssi_dbm':-60}))

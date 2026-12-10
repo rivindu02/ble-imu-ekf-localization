@@ -1,4 +1,5 @@
 """Versioned JSONL events; seconds in one run's simulation clock."""
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -24,12 +25,15 @@ def load_config(path):
         raise ValueError('invalid radio domain')
     if any(v <= 0 for v in c['filter'].values()):
         raise ValueError('filter parameters must be positive')
+    g = c['recovery']; xmin, xmax, ymin, ymax = g['bounds_m']
+    if not (xmin < xmax and ymin < ymax) or any(v <= 0 for k, v in g.items() if k not in {'enabled', 'bounds_m'}):
+        raise ValueError('invalid recovery settings')
     return c
 
 
 def estimator_config(c):
     """Remove generation-only true radio, bias and noise parameters."""
-    return {k: c[k] for k in ['schema_version', 'track_m', 'receiver_z_m', 'start', 'filter']} | {
+    return {k: copy.deepcopy(c[k]) for k in ['schema_version', 'track_m', 'receiver_z_m', 'start', 'filter', 'recovery']} | {
         'beacons': [{'id': b['id'], 'xyz': b['xyz']} for b in c['beacons']]}
 
 

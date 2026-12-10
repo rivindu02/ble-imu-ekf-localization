@@ -132,7 +132,7 @@ class FusionNode(Node):
         adjusted=dict(e); adjusted['delivery_t']=max(e['t'],self.engine.delivery_time)
         self.engine.process(adjusted)
         if e['kind']!='encoder' or self.engine.time!=e['t'] or (self.times and e['t']<=self.times[-1]): return
-        states=self.engine.snapshot(e['t']); self.times.append(e['t']); self.rows.append(states); self.cov.append(self.engine.filters['fused'].P.copy())
+        states=self.engine.snapshot(e['t']); self.times.append(e['t']); self.rows.append(states); self.cov.append(self.engine.filters['fused'].pose_covariance())
         state={'t':e['t'],'x':states['fused'].tolist(),'covariance':self.cov[-1].tolist(),
                'late_packets':self.engine.late,'ble_updates':len(self.engine.filters['fused'].diagnostics)}
         output=String(); output.data=json.dumps(state); self.state_pub.publish(output)

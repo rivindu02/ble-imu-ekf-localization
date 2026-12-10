@@ -26,6 +26,15 @@ for r in rows:
 nominal=next(r for r in s['summary'] if r['scenario']=='nominal' and r['route']=='rectangle')
 if nominal['modes']['fused']['rmse_mean_m']>=nominal['modes']['wheel_only']['rmse_mean_m']:
     raise SystemExit('Nominal aggregate fusion did not improve over wheel-only')
+biased=next(r for r in s['summary'] if r['scenario']=='miscalibration')['modes']
+if biased['fused']['rmse_mean_m']>=biased['wheel_only']['rmse_mean_m']:
+    raise SystemExit('A systematic RSSI offset made fusion worse than wheel-only')
+recovery=json.loads((a.results/'recovery.json').read_text())
+if recovery['status']!='complete': raise SystemExit('Recovery experiment is incomplete')
+if s['source_hash']!=recovery['source_hash']: raise SystemExit('Benchmark and recovery results come from different source versions')
+for r in recovery['summary']:
+    if r['scenario']=='nominal' and r['recovery_enabled'] and r['recovered']<.8*r['trials']:
+        raise SystemExit('Wrong-start recovery below 80% for '+r['start_error'])
 recordings=0
 for scenario,route in {(r['scenario'],r['route']) for r in rows}:
     path=a.results/f'{scenario}_{route}_7'

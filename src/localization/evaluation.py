@@ -39,5 +39,9 @@ def metrics(times,states,cov,truth,engine):
         'late_packets':engine.late,'unknown_ids':engine.unknown,'stale_intervals':engine.stale,
         'max_radio_gap_s':float(np.max(gaps)), 'recovery_after_45s_below_1p5m_for_2s':recovery,
         'minimum_covariance_eigenvalue':float(np.linalg.eigvalsh(cov).min()),
+        'slip_detected_s':float(engine.slip_time),
+        'beacon_offsets_db':engine.filters['fused'].offsets(),
+        'pose_searches':engine.recovery.searches if engine.recovery else 0,
+        'handover_times_s':engine.recovery.handovers if engine.recovery else [],
         'common_grid_availability':float(common.mean())}
     return result
