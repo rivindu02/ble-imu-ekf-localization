@@ -1,5 +1,7 @@
 """Versioned JSONL events; seconds in one run's simulation clock."""
+import copy
 import hashlib
+import heapq
 import json
 from pathlib import Path
 import numpy as np
@@ -24,12 +26,15 @@ def load_config(path):
         raise ValueError('invalid radio domain')
     if any(v <= 0 for v in c['filter'].values()):
         raise ValueError('filter parameters must be positive')
+    g = c['recovery']; xmin, xmax, ymin, ymax = g['bounds_m']
+    if not (xmin < xmax and ymin < ymax) or any(v <= 0 for k, v in g.items() if k not in {'enabled', 'bounds_m'}):
+        raise ValueError('invalid recovery settings')
     return c
 
 
 def estimator_config(c):
     """Remove generation-only true radio, bias and noise parameters."""
-    return {k: c[k] for k in ['schema_version', 'track_m', 'receiver_z_m', 'start', 'filter']} | {
+    return {k: copy.deepcopy(c[k]) for k in ['schema_version', 'track_m', 'receiver_z_m', 'start', 'filter', 'recovery']} | {
         'beacons': [{'id': b['id'], 'xyz': b['xyz']} for b in c['beacons']]}
 
 
@@ -54,6 +59,23 @@ def validate(e):
         raise ValueError('nonfinite sensor payload')
     if e['kind'] == 'ble' and not isinstance(p['beacon_id'], str):
         raise ValueError('invalid beacon ID')
+
+
+class ReorderBuffer:
+    """Release events in acquisition order after a short hold.
+
+    Sensor callbacks can overtake each other by a few milliseconds. The hold
+    adds that much latency; events later than the hold still reach the engine
+    out of order, where they are rejected and counted.
+    """
+    def __init__(self, hold_s):
+        self.hold_s = hold_s; self.pending = []; self.newest = -np.inf
+
+    def push(self, e):
+        heapq.heappush(self.pending, (e['t'], e['seq'], e))
+        self.newest = max(self.newest, e['t'])
+        while self.pending and self.pending[0][0] <= self.newest-self.hold_s:
+            yield heapq.heappop(self.pending)[2]
 
 
 def write_json(path, value):

@@ -46,6 +46,18 @@ P = A*P*Aᵀ + K*R*Kᵀ
 
 Wrap heading after correction. Gating is a model-based diagnostic and can reject useful data after a large modeling error; the implementation records rejected samples rather than claiming it guarantees robustness.
 
+## Beacon offsets, outliers and slip
+
+The filter appends one RSSI offset per beacon to the four-state pose: `h_i(s) = P0_i - 10*n_i*log10(d_i) + o_i`, with `dh_i/do_i = 1`. Offsets start at zero with a 4 dB prior and follow a small random walk. The known start pose makes a constant calibration error observable.
+
+Accepted residuals beyond `huber_sigma` have `R` scaled by `|r|/(huber_sigma*sqrt(S))`. After `offset_reopen_count` consecutive same-sign outliers from one beacon, its offset variance is increased by the prior variance, so the filter can relearn a signal step such as blockage.
+
+Slip detection low-passes encoder yaw rate minus bias-corrected gyro rate. Above `slip_yaw_rate_radps`, speed process noise rises. **Slip that does not change yaw rate, such as both wheels slipping equally, is not detected.** BLE + wheel has no gyro and therefore no slip detector.
+
+## Wrong start recovery
+
+When the mean NIS over `window_s` exceeds `nis_trigger`, a particle filter searches `bounds_m` with uniform positions and headings. Each particle also carries Gaussian beacon offsets. The EKF keeps running. Hand-over requires a converged search, a different pose, clearly better prediction of the same recent packets, and a search that itself fits the noise model. If RSSI noise is much larger than calibrated, the last condition blocks recovery.
+
 ## Baselines and clocks
 
 BLE-only uses fresh per-beacon windows, weighted nonlinear residual fitting and geometry checks. It does not use wheel/gyro inputs. The solver uses a damped Gauss-Newton iteration from the last fix; results may be local or unavailable. Availability is always reported.
@@ -54,7 +66,7 @@ The IMU-only diagnostic rotates body-frame horizontal acceleration using integra
 
 Independent replay applies the latest available motion sample up to each event time. Equal-time events are ordered by recorded sequence. Delayed packets are rejected under the zero-buffer experiment policy; missing controls expire, with state held and covariance inflated. Replay never uses a future IMU/encoder sample for prediction. Simulation time resets require a new engine.
 
-Gazebo uses sensor-header acquisition timestamps and `/clock`. Network transport latency is not modeled; actual receipt time is logged separately. Out-of-order sensor acquisition events are counted and dropped. This differs from the explicit delayed-radio experiment, whose delivery timestamps simulate latency. Native Gazebo sensor/physics timing can produce different results from the independent kinematic simulator.
+Gazebo uses sensor-header acquisition timestamps and `/clock`. Network transport latency is not modeled; actual receipt time is logged separately. The fusion node sorts events with a 0.1 s hold; later out-of-order events are counted and dropped. This differs from the explicit delayed-radio experiment, whose delivery timestamps simulate latency. Native Gazebo sensor/physics timing can produce different results from the independent kinematic simulator.
 
 ## Truth and uncertainty
 

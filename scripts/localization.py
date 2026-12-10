@@ -50,6 +50,40 @@ def run(c,cal,seed,scenario,route,save=False):
     return {'scenario':scenario,'route':route,'seed':seed,'metrics':scored}
 
 
+START_ERRORS={'position_5m':(4.,3.,0.),'heading_180deg':(0.,0.,np.pi),'position_and_heading':(4.,3.,np.pi)}
+RECOVERY_SCENARIOS=['nominal','miscalibration','nlos']
+
+
+def recovery_trial(c,cal,seed,scenario,start_error,enabled):
+    """Give the filter a wrong start pose. Recovered means under 1.5 m mean error in the last 10 s."""
+    actual,events,truth=generate(c,seed,scenario,'rectangle')
+    ec=estimator_config(actual)
+    ec['start']=[a+b for a,b in zip(ec['start'],START_ERRORS[start_error])]
+    ec['recovery']['enabled']=enabled
+    times,states,_,engine=replay(ec,cal,events,truth[:,0])
+    gt=np.column_stack([np.interp(times,truth[:,0],truth[:,j]) for j in [1,2]])
+    final=float(np.mean(np.linalg.norm(states['fused'][:,:2]-gt,axis=1)[times>times[-1]-10]))
+    return {'scenario':scenario,'start_error':start_error,'recovery_enabled':enabled,'seed':seed,
+            'final_error_m':final,'recovered':final<1.5,
+            'handover_times_s':engine.recovery.handovers if enabled else []}
+
+
+def recovery_experiment(c,cal,trials):
+    rows=[]; summary=[]
+    for scenario in RECOVERY_SCENARIOS:
+        for start_error in START_ERRORS:
+            for enabled in [False,True]:
+                group=[recovery_trial(c,cal,seed,scenario,start_error,enabled) for seed in range(7,7+trials)]
+                first=[r['handover_times_s'][0] for r in group if r['handover_times_s']]
+                summary.append({'scenario':scenario,'start_error':start_error,'recovery_enabled':enabled,'trials':trials,
+                    'recovered':sum(r['recovered'] for r in group),
+                    'final_error_mean_m':float(np.mean([r['final_error_m'] for r in group])),
+                    'median_first_handover_s':float(np.median(first)) if first else None})
+                rows+=group; print(json.dumps(summary[-1]),flush=True)
+    write_json(ROOT/'results/localization/recovery.json',{'status':'complete','seed_range':[7,6+trials],
+        'source_hash':source_hash(),'summary':summary,'trials':rows})
+
+
 def source_hash():
     files=sorted((ROOT/'src/localization').glob('*.py'))+[Path(__file__)]
     return fingerprint({p.name:p.read_text() for p in files})
@@ -96,7 +130,7 @@ def aggregate(rows):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['calibrate','run','batch','replay'])
+    p.add_argument('command',choices=['calibrate','run','batch','recovery','replay'])
     p.add_argument('--config',type=Path,default=ROOT/'config/localization.json')
     p.add_argument('--seed',type=int,default=7); p.add_argument('--trials',type=int,default=20)
     p.add_argument('--scenario',choices=SCENARIOS,default='nominal'); p.add_argument('--route',choices=ROUTES,default='rectangle')
@@ -115,6 +149,7 @@ def main():
     if args.command=='run':
         row=run(c,cal,args.seed,args.scenario,args.route,True); print(json.dumps(row,indent=2)); return
     if args.trials<1: p.error('--trials must be positive')
+    if args.command=='recovery': recovery_experiment(c,cal,args.trials); return
     rows=[]; start=time.time()
     cases=[(s,'rectangle') for s in SCENARIOS]
     if args.all_routes: cases += [('nominal',r) for r in ROUTES if r!='rectangle']
