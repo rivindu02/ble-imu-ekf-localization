@@ -40,9 +40,19 @@ All methods use the same recorded events. Errors are computed in the configured 
 - `delayed_packets`: delayed observations, dropped and counted by the causal engine.
 - `overconfident`: underestimated process/measurement uncertainty.
 
-NLOS and systematic calibration offsets produce significant failures. These remain visible in the charts and metrics. Synthetic results do not establish physical BLE accuracy.
+Filter and recovery parameters were tuned on development seeds 1000–1019, then frozen before running benchmark seeds 7–26. Synthetic results do not establish physical BLE accuracy.
+
+## Wrong start poses
+
+```bash
+python scripts/localization.py recovery --trials 20
+```
+
+`recovery.json` compares the filter with and without particle-filter recovery when its configured start is wrong by 5 m, 180°, or both. Recovered means mean position error below 1.5 m in the last 10 s.
 
 ## Gazebo evidence
+
+The saved run predates beacon offsets, slip detection and recovery; it has not been repeated with the current filter.
 
 A separate physics run used Ubuntu 22.04.5, Python 3.10.12, NumPy 2.2.6, ROS 2 Humble and Gazebo Classic 11.10.2. The native IMU plugin and encoder-mode drive generated sensor messages, while a separate radio generator synthesized RSSI. The saved `gazebo_outage` fixture contains the completed 80.08-second run.
 

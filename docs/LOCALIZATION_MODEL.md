@@ -46,6 +46,18 @@ P = A*P*Aᵀ + K*R*Kᵀ
 
 Wrap heading after correction. Gating is a model-based diagnostic and can reject useful data after a large modeling error; the implementation records rejected samples rather than claiming it guarantees robustness.
 
+## Beacon offsets, outliers and slip
+
+The filter appends one RSSI offset per beacon to the four-state pose: `h_i(s) = P0_i - 10*n_i*log10(d_i) + o_i`, with `dh_i/do_i = 1`. Offsets start at zero with a 4 dB prior and follow a small random walk. The known start pose makes a constant calibration error observable.
+
+Accepted residuals beyond `huber_sigma` have `R` scaled by `|r|/(huber_sigma*sqrt(S))`. After `offset_reopen_count` consecutive same-sign outliers from one beacon, its offset variance is increased by the prior variance, so the filter can relearn a signal step such as blockage.
+
+Slip detection low-passes encoder yaw rate minus bias-corrected gyro rate. Above `slip_yaw_rate_radps`, speed process noise rises. **Slip that does not change yaw rate, such as both wheels slipping equally, is not detected.** BLE + wheel has no gyro and therefore no slip detector.
+
+## Wrong start recovery
+
+When the mean NIS over `window_s` exceeds `nis_trigger`, a particle filter searches `bounds_m` with uniform positions and headings. Each particle also carries Gaussian beacon offsets. The EKF keeps running. Hand-over requires a converged search, a different pose, clearly better prediction of the same recent packets, and a search that itself fits the noise model. If RSSI noise is much larger than calibrated, the last condition blocks recovery.
+
 ## Baselines and clocks
 
 BLE-only uses fresh per-beacon windows, weighted nonlinear residual fitting and geometry checks. It does not use wheel/gyro inputs. The solver uses a damped Gauss-Newton iteration from the last fix; results may be local or unavailable. Availability is always reported.
