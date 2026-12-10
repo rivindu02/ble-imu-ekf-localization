@@ -8,7 +8,7 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from localization.models import motion,rssi_model
-from localization.events import load_config,estimator_config,event,validate
+from localization.events import load_config,estimator_config,event,validate,ReorderBuffer
 from localization.calibration import generate_samples,fit
 from localization.ekf import LocalizationEKF,POSE
 from localization.replay import FusionEngine,replay,MODES
@@ -159,6 +159,12 @@ class LocalizationTests(unittest.TestCase):
         self.assertTrue(eng.recovery.handovers)
         _,_,_,eng=replay(self.ec,self.cal,events,truth[:,0])
         self.assertEqual(eng.recovery.handovers,[])
+
+    def test_reorder_buffer_restores_acquisition_order(self):
+        buffer=ReorderBuffer(.1)
+        arrivals=[2.,2.02,2.017,2.06,2.04,2.2,2.05,2.4]
+        released=[e['t'] for i,t in enumerate(arrivals) for e in buffer.push(event(t,i,'ble',{'beacon_id':'B01','rssi_dbm':-60.}))]
+        self.assertEqual(released,[2.,2.017,2.02,2.04,2.06,2.05,2.2])  # 2.05 exceeded the hold.
 
     def test_invalid_recovery_bounds(self):
         c=copy.deepcopy(self.c); c['recovery']['bounds_m']=[1,-1,0,2]

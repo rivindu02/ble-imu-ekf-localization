@@ -66,7 +66,7 @@ The IMU-only diagnostic rotates body-frame horizontal acceleration using integra
 
 Independent replay applies the latest available motion sample up to each event time. Equal-time events are ordered by recorded sequence. Delayed packets are rejected under the zero-buffer experiment policy; missing controls expire, with state held and covariance inflated. Replay never uses a future IMU/encoder sample for prediction. Simulation time resets require a new engine.
 
-Gazebo uses sensor-header acquisition timestamps and `/clock`. Network transport latency is not modeled; actual receipt time is logged separately. Out-of-order sensor acquisition events are counted and dropped. This differs from the explicit delayed-radio experiment, whose delivery timestamps simulate latency. Native Gazebo sensor/physics timing can produce different results from the independent kinematic simulator.
+Gazebo uses sensor-header acquisition timestamps and `/clock`. Network transport latency is not modeled; actual receipt time is logged separately. The fusion node sorts events with a 0.1 s hold; later out-of-order events are counted and dropped. This differs from the explicit delayed-radio experiment, whose delivery timestamps simulate latency. Native Gazebo sensor/physics timing can produce different results from the independent kinematic simulator.
 
 ## Truth and uncertainty
 

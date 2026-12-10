@@ -4,11 +4,11 @@
   "reason": "complete",
   "scenario": "beacon_outage",
   "clock": "Gazebo simulation seconds",
-  "native_imu_messages": 4003,
+  "native_imu_messages": 3893,
   "encoder_messages": 800,
   "duration_s": 80.08000000000001,
   "gazebo_epoch_s": 0.02,
-  "latency_policy": "zero modeled transport delay; out-of-order acquisition events dropped; receipt times logged",
+  "latency_policy": "zero modeled transport delay; 0.1 s reorder hold, later events dropped; receipt times logged",
   "seed": 7,
   "config": {
     "schema_version": 1,
@@ -88,12 +88,35 @@
       "bias_walk_radps_sqrt_s": 0.001,
       "nis_gate": 16.0,
       "motion_timeout_s": 0.3,
-      "ble_window_s": 1.0
+      "ble_window_s": 1.0,
+      "huber_sigma": 1.5,
+      "offset_sigma_db": 4.0,
+      "offset_walk_db_sqrt_s": 0.1,
+      "offset_reopen_count": 4,
+      "slip_window_s": 1.0,
+      "slip_yaw_rate_radps": 0.025,
+      "slip_speed_sigma_mps_sqrt_s": 0.4
+    },
+    "recovery": {
+      "enabled": true,
+      "bounds_m": [
+        -4.0,
+        8.0,
+        -3.0,
+        10.0
+      ],
+      "particles": 3000,
+      "window_s": 5.0,
+      "nis_trigger": 1.5,
+      "evidence_margin": 8.0,
+      "converged_position_m": 1.0,
+      "converged_yaw_rad": 0.4,
+      "timeout_s": 40.0
     }
   },
   "calibration_hash": "6ebfda7b86544befbe051ea336e4d104b60115adc4ce1f183335fedd92746c64",
   "python": "3.10.12",
   "numpy": "2.2.6",
-  "source_hash": "883b956a5f52620c53276cfe1527c1f49e417e9d465916730d1dbb494e4a4d87",
+  "source_hash": "758c876f10971be86b221a4b49271abbff29577bddd3f5ef16e01a32af36e5ac",
   "gyro_bias_truth_available": false
 }

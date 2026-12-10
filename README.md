@@ -51,7 +51,7 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-Fourteen focused tests cover numerical Jacobians, calibration, beacon offsets, slip detection, wrong-start recovery, covariance, rejection, clocks, reproducibility, replay, and sensor outages.
+Fifteen focused tests cover numerical Jacobians, calibration, beacon offsets, slip detection, wrong-start recovery, covariance, rejection, clocks, reproducibility, replay, and sensor outages.
 
 ### 3. Run a trajectory
 
@@ -169,18 +169,18 @@ Mean position RMSE across 20 nominal rectangular-route seeds; ± is the sample s
 
 ![Nominal trajectory comparison](docs/assets/trajectory.png)
 
-### Gazebo outage trial
+### Gazebo trials
 
-This run predates beacon offsets, slip detection and recovery. One completed 80.08-second physics run recorded 4,003 IMU messages, 800 encoder messages, and a 20.10-second radio gap.
+Five headless 80-second physics runs with the current filter. "Previous EKF" replays the same recorded sensor events through the earlier filter.
 
-| Method | Position RMSE |
-|---|---:|
-| Wheel-only dead reckoning | 2.974 m |
-| Wheel + IMU dead reckoning | **0.416 m** |
-| BLE + wheel EKF | 0.544 m |
-| Full fusion | 0.657 m |
+| Position RMSE (range over runs) | Outage, 3 runs | No outage, 2 runs |
+|---|---:|---:|
+| Wheel-only dead reckoning | 2.68–2.91 m | 2.53–2.87 m |
+| **Wheel + IMU dead reckoning** | **0.18–0.23 m** | **0.17–0.32 m** |
+| Full fusion, previous EKF | 0.60–0.62 m | 0.26–0.34 m |
+| Full fusion, current EKF | 0.56–0.58 m | 0.33–0.39 m |
 
-Fusion improved on wheel-only in this run; wheel + IMU dead reckoning performed best. These physics results are separate from the paired kinematic benchmark.
+Fusion beat wheel-only in every run; wheel + IMU dead reckoning performed best over this short distance. These physics results are separate from the paired kinematic benchmark. The saved fixture is the first outage run (3,893 IMU messages, 800 encoder messages, 20.10-second radio gap).
 
 ![Gazebo trajectory and error during the outage](docs/assets/gazebo-outage.png)
 

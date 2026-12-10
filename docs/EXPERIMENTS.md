@@ -52,15 +52,16 @@ python scripts/localization.py recovery --trials 20
 
 ## Gazebo evidence
 
-The saved run predates beacon offsets, slip detection and recovery; it has not been repeated with the current filter.
 
-A separate physics run used Ubuntu 22.04.5, Python 3.10.12, NumPy 2.2.6, ROS 2 Humble and Gazebo Classic 11.10.2. The native IMU plugin and encoder-mode drive generated sensor messages, while a separate radio generator synthesized RSSI. The saved `gazebo_outage` fixture contains the completed 80.08-second run.
+A separate physics run used Ubuntu 22.04.5, Python 3.10.12, NumPy 2.2.6, ROS 2 Humble and Gazebo Classic 11.10.2. The native IMU plugin and encoder-mode drive generated sensor messages, while a separate radio generator synthesized RSSI. The saved `gazebo_outage` fixture contains the first of three completed outage runs; two runs without an outage were also completed.
 
 ```bash
 python scripts/validate_localization_run.py results/localization/gazebo_outage
 ```
 
-The run recorded 4,003 native IMU messages, 800 encoder messages and 693 saved estimates. The longest radio gap was 20.10 s. Fusion RMSE was 0.657 m, wheel-only 2.974 m, and wheel + IMU dead reckoning 0.416 m. This is a single outage trial, not a paired physics benchmark. The user's GUI run and application logs confirmed Gazebo/RViz startup; README animations are reconstructed from recordings.
+The saved run recorded 3,893 native IMU messages, 800 encoder messages and 763 saved estimates over 80.08 s. The longest radio gap was 20.10 s. Fusion RMSE was 0.560 m, wheel-only 2.906 m, and wheel + IMU dead reckoning 0.181 m. Five runs are too few for a paired physics benchmark.
+
+Four earlier runs without the reorder hold lost 35–50% of encoder messages, because IMU callbacks overtook them by milliseconds. All five runs with the hold had zero late events. The slip detector was active for 7–12 s of each 80 s run although no slip was injected, so its threshold is sensitive in Gazebo.
 
 Ground truth is used only for sensor generation, evaluation and a separate scripted route controller. Fusion receives known beacon coordinates and a configured initial pose, but no ongoing ground-truth corrections.
 
