@@ -250,3 +250,7 @@ python scripts/build_localization_world.py
 ```
 
 Generated local logs, virtual environments, and transient Gazebo runs are ignored by Git. The original EKF-SLAM project is maintained separately at [rivindu02/ekf-slam-simulation](https://github.com/rivindu02/ekf-slam-simulation).
+
+## License
+
+[MIT](LICENSE)
