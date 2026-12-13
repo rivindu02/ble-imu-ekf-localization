@@ -1,8 +1,13 @@
 """One causal engine for offline replay and streaming ROS sensor events.
 
-Events arrive in delivery order. Zero reorder-buffer policy: late observations are
-rejected and counted. No future sample is used for motion prediction.
+Events arrive in delivery order. An observation older than the filter time, but
+within filter.max_delay_s, rolls the engine back to a saved checkpoint and replays
+the buffered events with it in acquisition order. Older observations are rejected
+and counted. Estimates already published are not revised; no future sample is used
+for motion prediction.
 """
+import copy
+from collections import deque
 import numpy as np
 from .ekf import LocalizationEKF, POSE
 from .models import motion, rssi_model, wrap
@@ -20,8 +25,42 @@ class FusionEngine:
         self.time=None; self.delivery_time=-1.; self.motion_inputs={}; self.late=0; self.unknown=0; self.stale=0
         self.latest_ble={}; self.ble_position=np.array(c['start'][:2],float); self.ble_valid=False
         self.imu_pose=np.array(c['start'],float); self.imu_velocity=np.zeros(2); self.bias0=bias0
-        self.accepted_ble_times=[]; self.yaw_disagreement=0.; self.slip_time=0.
+        self.accepted_ble_times=[]; self.yaw_disagreement=0.; self.yaw_baseline=0.; self.slip_time=0.
         self.recovery=Recovery(c,calibration,bias0) if c['recovery']['enabled'] else None
+        self.checkpoints=deque(); self.log=[]; self.rollbacks=0
+
+    STATE=['filters','time','motion_inputs','latest_ble','ble_position','ble_valid','imu_pose','imu_velocity',
+           'yaw_disagreement','yaw_baseline','slip_time','stale','recovery']
+
+    def checkpoint(self):
+        """Copy the estimator state; append-only logs are shared and restored by length."""
+        logs=[f.diagnostics for f in self.filters.values()]+[self.accepted_ble_times]
+        memo={id(v):v for v in [self.c,self.cal,*logs]}
+        state=copy.deepcopy({k:getattr(self,k) for k in self.STATE},memo)
+        self.checkpoints.append((self.time,state,[len(v) for v in logs]))
+        horizon=self.time-self.c['filter']['max_delay_s']
+        while len(self.checkpoints)>1 and self.checkpoints[1][0]<=horizon:
+            self.checkpoints.popleft()
+        oldest=self.checkpoints[0][0]
+        if self.log and self.log[0]['t']<=oldest:
+            self.log=[e for e in self.log if e['t']>oldest]
+
+    def rollback(self,e):
+        """Re-run from the newest checkpoint before a late event. False if too old."""
+        usable=[i for i,(t,_,_) in enumerate(self.checkpoints) if t<e['t']-1e-9]
+        if not usable or e['t']<self.time-self.c['filter']['max_delay_s']:
+            return False
+        while len(self.checkpoints)>usable[-1]+1: self.checkpoints.pop()
+        now=self.time; t,state,lengths=self.checkpoints[-1]
+        logs=[f.diagnostics for f in self.filters.values()]+[self.accepted_ble_times]
+        memo={id(v):v for v in [self.c,self.cal,*logs]}
+        for k,v in copy.deepcopy(state,memo).items(): setattr(self,k,v)
+        for log,n in zip(logs,lengths): del log[n:]
+        replay_events=sorted([x for x in self.log if x['t']>t]+[e],key=lambda x:(x['t'],x['seq']))
+        self.log=[x for x in self.log if x['t']<=t]
+        for x in replay_events: self.apply(x)
+        self.advance(now); self.rollbacks+=1
+        return True
 
     def advance(self,t):
         if self.time is None:
@@ -31,6 +70,8 @@ class FusionEngine:
             raise ValueError('simulation time regressed; start a new engine/run')
         if dt <= 1e-9:
             return
+        if not self.checkpoints or self.time-self.checkpoints[-1][0] >= self.c['filter']['checkpoint_s']-1e-9:
+            self.checkpoint()
         timeout=self.c['filter']['motion_timeout_s']
         enc=self.motion_inputs.get('encoder'); imu=self.motion_inputs.get('imu')
         valid_enc=enc is not None and t-enc[0] <= timeout
@@ -58,11 +99,16 @@ class FusionEngine:
         self.time=t
 
     def detect_slip(self,dt,encoder,imu):
-        """Low-passed encoder/gyro yaw-rate disagreement. Slip without yaw change is invisible here."""
+        """Sudden change in encoder/gyro yaw-rate disagreement. Slip without yaw change is invisible here.
+
+        A slow baseline absorbs constant encoder yaw bias or scale error, so only a
+        change within about slip_window_s counts as slip.
+        """
         f=self.c['filter']
         disagreement=encoder['yaw_rate_radps']-(imu['gz']-self.filters['fused'].x[3])
         self.yaw_disagreement += (disagreement-self.yaw_disagreement)*min(1.,dt/f['slip_window_s'])
-        slipping=abs(self.yaw_disagreement)>f['slip_yaw_rate_radps']
+        self.yaw_baseline += (disagreement-self.yaw_baseline)*min(1.,dt/f['slip_baseline_s'])
+        slipping=abs(self.yaw_disagreement-self.yaw_baseline)>f['slip_yaw_rate_radps']
         self.slip_time += dt*slipping
         return slipping
 
@@ -71,16 +117,21 @@ class FusionEngine:
         if e['delivery_t'] < self.delivery_time-1e-9:
             raise ValueError('delivery time regressed')
         self.delivery_time=e['delivery_t']
-        if e['delivery_t']-e['t'] > 1e-6 or (self.time is not None and e['t'] < self.time-1e-9):
-            self.late += 1; return
+        if self.time is not None and e['t'] < self.time-1e-9:
+            if not self.rollback(e): self.late += 1
+            return
+        self.apply(e)
+
+    def apply(self,e):
         self.advance(e['t'])
         p=e['payload']
+        if e['kind']=='ble' and p['beacon_id'] not in self.cal['beacons']:
+            self.unknown+=1; return
+        self.log.append(e)
         if e['kind'] in {'imu','encoder'}:
             self.motion_inputs[e['kind']]=(e['t'],p)
         else:
             identity=p['beacon_id']
-            if identity not in self.cal['beacons']:
-                self.unknown+=1; return
             self.latest_ble[identity]=(e['t'],p['rssi_dbm'])
             self.accepted_ble_times.append(e['t'])
             for name in ['ble_wheel','fused']:

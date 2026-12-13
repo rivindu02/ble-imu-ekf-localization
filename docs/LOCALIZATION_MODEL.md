@@ -52,7 +52,7 @@ The filter appends one RSSI offset per beacon to the four-state pose: `h_i(s) = 
 
 Accepted residuals beyond `huber_sigma` have `R` scaled by `|r|/(huber_sigma*sqrt(S))`. After `offset_reopen_count` consecutive same-sign outliers from one beacon, its offset variance is increased by the prior variance, so the filter can relearn a signal step such as blockage.
 
-Slip detection low-passes encoder yaw rate minus bias-corrected gyro rate. Above `slip_yaw_rate_radps`, speed process noise rises. **Slip that does not change yaw rate, such as both wheels slipping equally, is not detected.** BLE + wheel has no gyro and therefore no slip detector.
+Slip detection compares encoder yaw rate with bias-corrected gyro rate. A 1 s low-pass of the difference is compared with a 30 s baseline of the same difference, so a constant encoder yaw bias or scale error, as in Gazebo wheel odometry, does not count as slip. When the two differ by more than `slip_yaw_rate_radps`, speed process noise rises. **Slip that does not change yaw rate, such as both wheels slipping equally, is not detected.** A slip that lasts much longer than the baseline window becomes the new baseline and stops being detected. BLE + wheel has no gyro and therefore no slip detector.
 
 ## Wrong start recovery
 
@@ -64,9 +64,9 @@ BLE-only uses fresh per-beacon windows, weighted nonlinear residual fitting and 
 
 The IMU-only diagnostic rotates body-frame horizontal acceleration using integrated, bias-corrected gyro heading and double-integrates it. It starts stationary, assumes planar alignment, and receives no truth-derived velocity reset. It will drift. It is not the motion model of the primary robot filter.
 
-Independent replay applies the latest available motion sample up to each event time. Equal-time events are ordered by recorded sequence. Delayed packets are rejected under the zero-buffer experiment policy; missing controls expire, with state held and covariance inflated. Replay never uses a future IMU/encoder sample for prediction. Simulation time resets require a new engine.
+Independent replay applies the latest available motion sample up to each event time. Equal-time events are ordered by recorded sequence. The engine saves a checkpoint of its state every `checkpoint_s` (0.1 s) and keeps checkpoints for `max_delay_s` (1 s). An observation older than the filter time but within `max_delay_s` restores the newest checkpoint before it, then re-runs the buffered events and the late one in acquisition order. Older observations are rejected and counted. Estimates already published are not revised. Missing controls expire, with state held and covariance inflated. Replay never uses a future IMU/encoder sample for prediction. Simulation time resets require a new engine.
 
-Gazebo uses sensor-header acquisition timestamps and `/clock`. Network transport latency is not modeled; actual receipt time is logged separately. The fusion node sorts events with a 0.1 s hold; later out-of-order events are counted and dropped. This differs from the explicit delayed-radio experiment, whose delivery timestamps simulate latency. Native Gazebo sensor/physics timing can produce different results from the independent kinematic simulator.
+Gazebo uses sensor-header acquisition timestamps and `/clock`. Network transport latency is not modeled; receipt time is logged as each event's delivery time. The fusion node first sorts events with a 0.1 s hold, which avoids most rollbacks when callbacks overtake each other by milliseconds; the rollback above handles anything later, up to 1 s. Native Gazebo sensor/physics timing can produce different results from the independent kinematic simulator.
 
 ## Truth and uncertainty
 

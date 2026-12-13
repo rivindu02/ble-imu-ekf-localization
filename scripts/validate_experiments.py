@@ -35,6 +35,12 @@ if s['source_hash']!=recovery['source_hash']: raise SystemExit('Benchmark and re
 for r in recovery['summary']:
     if r['scenario']=='nominal' and r['recovery_enabled'] and r['recovered']<.8*r['trials']:
         raise SystemExit('Wrong-start recovery below 80% for '+r['start_error'])
+endurance=json.loads((a.results/'endurance.json').read_text())
+if endurance['status']!='complete' or endurance['source_hash']!=s['source_hash']:
+    raise SystemExit('Endurance results are incomplete or come from another source version')
+for r in endurance['summary']:
+    if r['scenario'] in {'nominal','miscalibration'} and r['modes']['fused']['rmse_mean_m']>=r['modes']['wheel_imu']['rmse_mean_m']:
+        raise SystemExit(f"Over {endurance['duration_s']:g} s fusion did not beat wheel + IMU for {r['scenario']}/{r['route']}")
 recordings=0
 for scenario,route in {(r['scenario'],r['route']) for r in rows}:
     path=a.results/f'{scenario}_{route}_7'
@@ -44,4 +50,4 @@ for scenario,route in {(r['scenario'],r['route']) for r in rows}:
     if np.any(np.diff(z['time'])<=0) or not np.isfinite(z['fused']).all(): raise SystemExit('Invalid saved recording')
     if len({r['beacon_id'] for r in json.loads((path/'innovations.json').read_text())})<3: raise SystemExit('Too few observed beacons')
     recordings+=1
-print(f'Validated {len(rows)} paired trials, {recordings} complete recordings, six baselines, PSD covariances and nominal fusion improvement')
+print(f'Validated {len(rows)} paired trials, {recordings} complete recordings, {len(endurance["trials"])} endurance runs, six baselines, PSD covariances and nominal fusion improvement')

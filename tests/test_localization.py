@@ -80,10 +80,11 @@ class LocalizationTests(unittest.TestCase):
         eng.process(event(2,0,'encoder',{'speed_mps':1.,'yaw_rate_radps':0.}))
         eng.process(event(2,1,'imu',{'ax':0.,'ay':0.,'az':9.81,'gx':0.,'gy':0.,'gz':0.}))
         eng.advance(2.1); self.assertGreater(eng.filters['fused'].x[0],0)
+        eng.advance(3.5)
         x=eng.filters['fused'].x.copy(); P=eng.filters['fused'].P.copy()
-        eng.process(event(2.05,2,'ble',{'beacon_id':'B01','rssi_dbm':-60.},delay=.6))
+        eng.process(event(2.05,2,'ble',{'beacon_id':'B01','rssi_dbm':-60.},delay=1.5))
         self.assertEqual(eng.late,1); np.testing.assert_equal(x,eng.filters['fused'].x)
-        eng.advance(3); np.testing.assert_equal(x,eng.filters['fused'].x)
+        eng.advance(4); np.testing.assert_equal(x,eng.filters['fused'].x)
         self.assertGreater(eng.filters['fused'].P[0,0],P[0,0])
         with self.assertRaises(ValueError): eng.advance(1)
 
@@ -160,6 +161,25 @@ class LocalizationTests(unittest.TestCase):
         _,_,_,eng=replay(self.ec,self.cal,events,truth[:,0])
         self.assertEqual(eng.recovery.handovers,[])
 
+    def test_late_packet_rollback_matches_in_order_processing(self):
+        c=copy.deepcopy(self.c); c['duration_s']=20
+        _,events,truth=generate(c,1000)
+        ordered=[e for e in events if e['t']>=2]
+        late=copy.deepcopy(ordered)
+        for i,e in enumerate(late):
+            if e['kind']=='ble' and i%3==0: e['delivery_t']=e['t']+.6
+        late.sort(key=lambda e:(e['delivery_t'],e['seq']))
+        engines=[]
+        for stream in [ordered,late]:
+            eng=FusionEngine(self.ec,self.cal)
+            for e in stream: eng.process(e)
+            eng.advance(20.); engines.append(eng)
+        self.assertGreater(engines[1].rollbacks,10); self.assertEqual(engines[1].late,0)
+        for name in engines[0].filters:
+            np.testing.assert_allclose(engines[1].filters[name].x,engines[0].filters[name].x,atol=1e-9)
+            np.testing.assert_allclose(engines[1].filters[name].P,engines[0].filters[name].P,atol=1e-12)
+        self.assertEqual(len(engines[1].filters['fused'].diagnostics),len(engines[0].filters['fused'].diagnostics))
+
     def test_reorder_buffer_restores_acquisition_order(self):
         buffer=ReorderBuffer(.1)
         arrivals=[2.,2.02,2.017,2.06,2.04,2.2,2.05,2.4]
@@ -171,6 +191,32 @@ class LocalizationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'config.json'; path.write_text(json.dumps(c))
             with self.assertRaises(ValueError): load_config(path)
+
+    def test_real_survey_calibration_finds_model_and_session_shift(self):
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('calibrate_ble',ROOT/'scripts/calibrate_ble.py')
+        tool=importlib.util.module_from_spec(spec); spec.loader.exec_module(tool)
+        rng=np.random.default_rng(3); rows=[]; t=0.
+        for session,shift in [('day1',0.),('day2',-3.)]:
+            for b in self.c['beacons']:
+                for d in [.5,1.,2.,3.,5.,8.,12.]:
+                    for _ in range(40):
+                        t+=.1; rows.append({'t':t,'session':session,'beacon_id':b['id'],'distance_m':d,
+                            'rssi_dbm':b['p0_dbm']-10*b['n']*np.log10(d)+shift+rng.normal(0,2)})
+        result=tool.report(rows,.2)
+        for b in self.c['beacons']:
+            e=result['beacons'][b['id']]
+            self.assertLess(abs(e['n']-b['n']),.15)
+            self.assertAlmostEqual(e['shift_from_first_session_db']['day2'],-3,delta=.5)
+            self.assertLess(e['heldout_rmse_dbm'],3)
+        self.assertEqual(sum(r['split']=='validation' for r in tool.split(rows,.2)),len(rows)//5)
+
+    def test_beacon_map_matches_address_or_name(self):
+        from localization.beacon_map import load_beacons,identify
+        lookup=load_beacons(ROOT/'config/ble_beacons.example.json')
+        self.assertEqual(identify(lookup,'aa:bb:cc:dd:ee:01',None),'B01')
+        self.assertEqual(identify(lookup,'11:22:33:44:55:66','beacon-03'),'B03')
+        self.assertIsNone(identify(lookup,'11:22:33:44:55:66','phone'))
 
     def test_invalid_events(self):
         with self.assertRaises(ValueError): validate(event(-1,0,'ble',{'beacon_id':'B01','rssi_dbm':-60}))
