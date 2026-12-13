@@ -1,45 +1,82 @@
-# Gazebo localization demonstration
+# ROS 2 packages and Gazebo
 
-Use the existing Ubuntu Distrobox `devbox` with ROS 2 Humble and Gazebo Classic. An existing compatible Ubuntu environment is sufficient; no container is created by the project.
+The ROS 2 side is two packages under `ros2/`:
+
+| Package | Contents |
+|---|---|
+| `ble_localization_msgs` | `BleRssi` (one advertisement: header, `beacon_id`, `rssi_dbm`) and `FilterStatus` (update counts, late and rolled-back packets, slip flag, pose search, beacon offsets) |
+| `ble_imu_localization` | Fusion node, real BLE scanner node, Gazebo-only sensor and truth nodes, launch files, parameters, Gazebo world and RViz layout |
+
+The fusion node uses the same filter code as the Python experiments: the package's `localization` module is a link to `src/localization`.
+
+Tested with **Ubuntu 22.04, ROS 2 Humble, Ignition Gazebo Fortress 6.18 and `ros_gz` 0.244**. Fortress is the Gazebo release paired with Humble. Gazebo Classic is no longer used.
+
+## Build and run
 
 ```bash
-distrobox enter devbox
+distrobox enter devbox            # or any Ubuntu 22.04 with ROS 2 Humble and ros-humble-ros-gz
 cd /path/to/ble-imu-ekf-localization
-bash gazebo/run_localization.sh headless 80
-bash gazebo/run_localization.sh gui 80 beacon_outage
+ros2/run_gazebo.sh headless 80                       # build, run, score and validate
+ros2/run_gazebo.sh gui 120 beacon_outage             # Gazebo window and RViz
+ros2/run_gazebo.sh headless 120 nominal 7 4,3,3.14159  # wrong start: 4 m, 3 m and 180° off
 ```
 
-The demo requires `libgazebo_ros_init.so`, `libgazebo_ros_factory.so`, `libgazebo_ros_state.so`, `libgazebo_ros_diff_drive.so`, and **`libgazebo_ros_imu_sensor.so`**. It requires NumPy and ROS Python messages, not Matplotlib. A missing native IMU makes validation fail; there is no silent synthetic-IMU fallback.
+Arguments: mode (`gui` or `headless`), duration in simulation seconds, scenario, seed, and an initial pose error `x,y,yaw` added to the configured start. The script builds the packages with `colcon` into `build/` and `install/`, launches everything, then scores and validates the recording. Results go to `results/localization/gazebo_<timestamp>/`, or to `LOCALIZATION_OUTPUT_DIR`.
 
-The world is self-contained and has no model downloads. `python3 scripts/build_localization_world.py` rebuilds it after beacon/IMU configuration changes. Sensor axes align with `base_link`. Native IMU messages include simulated gravity and configured white noise; the bridge adds a declared gyro offset. The estimator uses yaw rate only. Beacon RSSI uses a known fixed receiver height approximation; it is a simplified radio model.
+To build and launch by hand:
 
-The blue robot follows a scripted circle centered on `(0,4)` after a stationary calibration interval. This controller uses truth to create a reproducible route, independently of the fusion result. This is localization evaluation, not an estimated-pose navigation controller.
+```bash
+source /opt/ros/humble/setup.bash
+colcon build --base-paths ros2
+source install/setup.bash
+ros2 launch ble_imu_localization gazebo.launch.py gui:=true duration:=0
+```
+
+Scenarios change only the simulated sensor streams:
+
+| Scenario | Change |
+|---|---|
+| `nominal` | None |
+| `beacon_outage` | No BLE from 25 to 45 s |
+| `miscalibration` | Every RSSI 4 dB lower than the calibrated model |
+| `wheel_slip` | Encoder speed ×1.7 and encoder yaw rate +0.04 rad/s from 25 to 40 s |
 
 ## Nodes and topics
 
-| Node | Input | Output |
+All topics are in the `/localization` namespace.
+
+| Node | Subscribes | Publishes |
 |---|---|---|
-| sensor/controller | model states, native IMU, encoder odometry | timestamped sensor events and scripted velocity command |
-| fusion | sensor events only | state, covariance, odometry, paths, diagnostics/markers |
-| truth evaluator | model states | truth trajectory/path |
+| `fusion_node` | `imu` (`sensor_msgs/Imu`), `wheel_twist` (`geometry_msgs/TwistStamped`), `ble_rssi` (`BleRssi`) | `odom` (`nav_msgs/Odometry`, pose covariance), `path`, `status` (`FilterStatus`), `markers` |
+| `gazebo_sensors` (simulation only) | `gz_imu`, `gz_wheel_odometry`, `ground_truth` | `imu` with gyro bias added, `wheel_twist` with encoder scale, bias and noise, synthetic `ble_rssi`, scripted `cmd_vel` |
+| `truth_recorder` (simulation only) | `ground_truth` | `truth_path`; writes `truth_absolute.csv` |
+| `ble_scanner` (robot only) | BlueZ advertisements | `ble_rssi` |
+| `parameter_bridge` | Gazebo IMU, diff-drive odometry, ground-truth odometry, clock | `cmd_vel` to Gazebo |
 
-Topics under `/localization_demo/`: `model_states`, `imu_native`, `wheel_odom`, `sensor_events`, `state`, `fused_odom`, `fused_path`, `wheel_only_path`, `truth_path`, `markers`, `cmd_vel`. BLE observations travel as versioned JSON in `std_msgs/String` sensor events; RSSI is never mislabeled as a `sensor_msgs/Range` measurement. This keeps the demo runnable without a ROS workspace/custom-message build.
+Ground truth comes from Gazebo's odometry publisher system and reaches only the sensor simulator, the scripted controller and the truth recorder. The fusion node gets typed sensor messages, the beacon map and its configured start pose.
 
-RViz Fixed Frame is `map`; paths/markers are expressed directly in this frame. No TF transform is required for these displays. The demonstration does not publish a complete TF tree for external navigation software.
+Fusion parameters are in `config/fusion.yaml`: `reorder_hold_s`, `stationary_calibration_s`, `initial_pose` with `override_initial_pose`, frames, plus `config_file`, `calibration_file`, `record_dir` and `duration_s`. Filter settings, including the rollback window `max_delay_s`, are in `config/localization.json`.
+
+The robot must be still for `stationary_calibration_s` after the first message; the mean gyro rate over that time is the initial bias. The scripted controller waits 3 s, then drives a circle of radius 4 m around `(0, 4)`.
+
+## World
+
+`scripts/build_localization_world.py` writes `ros2/ble_imu_localization/worlds/localization_lab.sdf` from `config/localization.json`: a differential-drive robot with a native IMU (50 Hz, configured white noise), diff-drive wheel odometry (10 Hz), a ground-truth odometry publisher (20 Hz) and the beacon positions as spheres. There are no model downloads. Rebuild the world after changing the beacon layout or IMU noise.
 
 ## Outputs and checks
 
-Each launch creates `results/localization/gazebo_<timestamp>/`. Override `LOCALIZATION_OUTPUT_DIR` to choose a folder. It saves environment inventory, server/client logs, raw sensor events, truth CSV, estimates/covariance NPZ, calibration, innovations, manifest and metrics. `scripts/validate_localization_run.py RUN_DIR` checks that the run completed with actual native IMU, encoder messages and BLE updates, valid timestamps and PSD covariance.
+Each run folder holds `events.jsonl` (every sensor event with acquisition and receipt time), `recording.npz` (estimates, covariance and aligned truth), `engine_summary.json`, `metrics.json`, `manifest.json`, `fusion_manifest.json`, `truth_absolute.csv`, the calibration and estimator configuration, and ROS logs. `scripts/score_gazebo_run.py` aligns truth to the fusion clock and computes metrics. `scripts/validate_localization_run.py RUN` fails a run that is incomplete, lacks IMU, encoder or BLE data, has fewer than three beacons with accepted updates, has a non-PSD covariance, or in which the robot did not move.
 
-Duration is simulation seconds from the first observation, allowing ROS startup to finish before stationary calibration. Progress prints every five wall-clock seconds; headless mode opens no window. A wall-time watchdog stops stalled/paused simulation after 240 seconds. Interruptions save partial results where possible. A complete manifest is emitted only after duration and data checks pass. Raw callback order can differ from acquisition order by milliseconds, so the fusion node holds events for 0.1 s and sorts them by acquisition time. Events later than that are dropped and counted. No network transport delay is modeled; receipt timestamps remain in raw logs for inspection. Replaying those Gazebo raw logs requires reproducing callback ordering and timing; the independent replay verification command is intended for independent-simulator recordings.
+Parallel runs need their own `ROS_DOMAIN_ID` and `IGN_PARTITION`; `scripts/gazebo_trials.py` sets both:
 
-Default ROS domain is 75 and Gazebo master is `http://127.0.0.1:11356`. The launcher checks that the master port is free. It cleans up only its own child processes. If progress stays at zero sensor messages, `gzserver` has occasionally hung while loading the world: stop the launcher and start it again. If the native sensor is missing, inspect `server.log` and environment inventory before changing packages.
+```bash
+python3 scripts/gazebo_trials.py --trials 5 --duration 300 --long-trials 3 --long-duration 1200 --parallel 8
+```
 
-GUI mode uses `QT_QPA_PLATFORM=xcb`, for Gazebo Classic compatibility with Wayland desktops. Headless mode should be validated first. Missing display access, ROS packages or native plugins must be reported as failed validation, not a passed demo.
+It runs the four scenarios and a wrong-start condition, retries a failed run once, and writes `results/localization/gazebo_trials/summary.json`.
 
-## References
+## Troubleshooting
 
-- [Official Gazebo ROS IMU example](https://github.com/ros-simulation/gazebo_ros_pkgs/blob/ros2/gazebo_plugins/worlds/gazebo_ros_imu_sensor_demo.world)
-- [Gazebo ROS IMU source](https://github.com/ros-simulation/gazebo_ros_pkgs/blob/ros2/gazebo_plugins/src/gazebo_ros_imu_sensor.cpp)
-
-The world follows the ROS 2 plugin convention: `~/out` remapping, `frame_name`, and `initial_orientation_as_reference=false`.
+- One early run in development drove nowhere: the robot received commands but never moved. A rerun worked and the cause is unknown. Validation now fails such a run, and `gazebo_trials.py` retries it.
+- `ros2/run_gazebo.sh` stops a run that takes more than four times its duration plus two minutes of wall time.
+- GUI mode needs display access from the container. Validate headless mode first.
