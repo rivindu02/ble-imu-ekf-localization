@@ -1,0 +1,24 @@
+{
+  "schema_version": 2,
+  "status": "complete",
+  "scenario": "beacon_outage",
+  "seed": 7,
+  "initial_pose_error": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "clock": "Gazebo simulation seconds from the first sensor message",
+  "simulator": "Ignition Gazebo Fortress",
+  "messages": {
+    "imu": 14996,
+    "encoder": 2999,
+    "ble": 4134
+  },
+  "duration_s": 299.88899999999995,
+  "reorder_hold_s": 0.1,
+  "max_delay_s": 1.0,
+  "python": "3.10.12",
+  "numpy": "2.2.6",
+  "source_hash": "c1d96b11ab2f4ad46db3da9f04b89c7b37e445099dc8b63a2f72b548b6fc3a43"
+}

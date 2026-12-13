@@ -2,6 +2,7 @@
 """Rebuild README figures and animations from recorded sensor-fusion runs."""
 import json
 import os
+import shutil
 from pathlib import Path
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
@@ -14,12 +15,14 @@ RESULTS=ROOT/'results/localization'
 ASSETS=ROOT/'docs/assets'
 
 def gazebo_record():
-    for folder in sorted(RESULTS.glob('gazebo_*'), key=lambda p:p.stat().st_mtime, reverse=True):
+    """The saved Gazebo outage fixture, or the newest complete local outage run."""
+    local=sorted(RESULTS.glob('gazebo_2*'), key=lambda p:p.stat().st_mtime, reverse=True)
+    for folder in [RESULTS/'gazebo_outage',*local]:
         manifest=folder/'manifest.json'; scored=folder/'metrics.json'
         if not manifest.exists() or not scored.exists(): continue
         m=json.loads(manifest.read_text())
         if m.get('status')!='complete' or not (folder/'recording.npz').exists(): continue
-        if not m.get('native_imu_messages') or not m.get('encoder_messages'): continue
+        if not m.get('messages',{}).get('imu') or not m.get('messages',{}).get('encoder'): continue
         return folder,m,json.loads(scored.read_text())
     return None
 
@@ -141,6 +144,8 @@ def main():
         write_json(folder/'samples.json',samples); write_json(folder/'fit.json',fit(samples))
     figures(json.loads((RESULTS/'summary.json').read_text()))
     clean_trajectory(); gazebo_figure()
+    if (RESULTS/'endurance.png').exists():
+        shutil.copyfile(RESULTS/'endurance.png',ASSETS/'endurance.png')
     if not args.skip_animation:
         animation(); outage_animation()
     print(f'Rebuilt README media in {ASSETS}')

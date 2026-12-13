@@ -7,7 +7,7 @@
     "p90_m": 1.1447916249954408,
     "final_error_m": 1.365449177074767,
     "heading_rmse_deg": 13.383817900247113,
-    "common_grid_rmse_m": 0.7149341815403544
+    "common_grid_rmse_m": 0.7151739465630599
   },
   "wheel_imu": {
     "availability": 1.0,
@@ -17,36 +17,36 @@
     "p90_m": 0.6984158093332564,
     "final_error_m": 0.723857932936766,
     "heading_rmse_deg": 8.055534006693433,
-    "common_grid_rmse_m": 0.48316931179735934
+    "common_grid_rmse_m": 0.4834659481224826
   },
   "ble_only": {
-    "availability": 0.9961563100576554,
-    "samples": 1555,
-    "rmse_m": 2.1090981884588444,
-    "median_m": 1.3782571682640032,
-    "p90_m": 3.466920843536637,
-    "final_error_m": 0.9143348876824509,
-    "common_grid_rmse_m": 2.1090981884588444
+    "availability": 0.9974375400384369,
+    "samples": 1557,
+    "rmse_m": 2.0524183243497176,
+    "median_m": 1.3630951188299176,
+    "p90_m": 3.3586389447982246,
+    "final_error_m": 0.9143348876824506,
+    "common_grid_rmse_m": 2.0524183243497176
   },
   "ble_wheel": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 0.36315478063092516,
-    "median_m": 0.35106810025342244,
-    "p90_m": 0.5228239743209669,
-    "final_error_m": 0.43117579113445825,
-    "heading_rmse_deg": 6.550482442952223,
-    "common_grid_rmse_m": 0.3637574913902423
+    "rmse_m": 0.3038704898524853,
+    "median_m": 0.26353310749465236,
+    "p90_m": 0.4235918746784839,
+    "final_error_m": 0.4508417856014318,
+    "heading_rmse_deg": 5.844643547137589,
+    "common_grid_rmse_m": 0.3042603619183288
   },
   "fused": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 0.3119949654895113,
-    "median_m": 0.2709415119342166,
-    "p90_m": 0.4633512364423319,
-    "final_error_m": 0.2906252162555087,
-    "heading_rmse_deg": 4.010057465350981,
-    "common_grid_rmse_m": 0.31244874896338304
+    "rmse_m": 0.28006518740072867,
+    "median_m": 0.24971693111514182,
+    "p90_m": 0.3923657318700237,
+    "final_error_m": 0.36800482875493645,
+    "heading_rmse_deg": 3.8703818753726393,
+    "common_grid_rmse_m": 0.2804244831995222
   },
   "imu_only": {
     "availability": 1.0,
@@ -56,28 +56,29 @@
     "p90_m": 2.5578860829586563,
     "final_error_m": 2.3843723951003417,
     "heading_rmse_deg": 8.055534006693433,
-    "common_grid_rmse_m": 1.796478619233078
+    "common_grid_rmse_m": 1.7969999709106241
   },
   "diagnostics": {
-    "position_nees_mean": 0.5919509818387438,
+    "position_nees_mean": 0.5971581602645244,
     "position_95pct_ellipse_coverage": 1.0,
-    "mean_nis_before_gating": 0.9958964110104623,
-    "rejection_fraction": 0.0,
-    "late_packets": 336,
+    "mean_nis_before_gating": 1.0163489134801968,
+    "rejection_fraction": 0.0017436791630340018,
+    "late_packets": 0,
+    "rollbacks": 336,
     "unknown_ids": 0,
     "stale_intervals": 0,
-    "max_radio_gap_s": 0.6000000000000014,
+    "max_radio_gap_s": 0.20000000000000284,
     "recovery_after_45s_below_1p5m_for_2s": 0.0,
-    "minimum_covariance_eigenvalue": 2.658704993500986e-05,
+    "minimum_covariance_eigenvalue": 2.6390731548569734e-05,
     "slip_detected_s": 0.0,
     "beacon_offsets_db": {
-      "B01": -0.2328003570139555,
-      "B02": -0.1401535957473019,
-      "B03": 0.3572443088240788,
-      "B04": -0.608227624145742
+      "B01": -0.5298909536204006,
+      "B02": -0.09832345937082876,
+      "B03": 0.45519967763723584,
+      "B04": -0.4144630753539077
     },
-    "pose_searches": 1,
+    "pose_searches": 0,
     "handover_times_s": [],
-    "common_grid_availability": 0.9961563100576554
+    "common_grid_availability": 0.9974375400384369
   }
 }

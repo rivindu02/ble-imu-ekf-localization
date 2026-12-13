@@ -1,0 +1,84 @@
+{
+  "wheel_only": {
+    "availability": 1.0,
+    "samples": 2979,
+    "rmse_m": 3.5432191801875272,
+    "median_m": 3.177054865428265,
+    "p90_m": 5.497263917305047,
+    "final_error_m": 6.160914936605756,
+    "heading_rmse_deg": 51.650752855746425,
+    "common_grid_rmse_m": 3.6586054757147393
+  },
+  "wheel_imu": {
+    "availability": 1.0,
+    "samples": 2979,
+    "rmse_m": 1.1555076798682689,
+    "median_m": 0.9585788941051931,
+    "p90_m": 1.8511329644170647,
+    "final_error_m": 1.6406616761353312,
+    "heading_rmse_deg": 15.105688608766636,
+    "common_grid_rmse_m": 1.1931503656447664
+  },
+  "ble_only": {
+    "availability": 0.9342061094326956,
+    "samples": 2783,
+    "rmse_m": 2.0713360388546986,
+    "median_m": 1.4824810203791774,
+    "p90_m": 3.296383920128154,
+    "final_error_m": 0.4805514763087367,
+    "common_grid_rmse_m": 2.0713360388546986
+  },
+  "ble_wheel": {
+    "availability": 1.0,
+    "samples": 2979,
+    "rmse_m": 0.44194160981426933,
+    "median_m": 0.3028556575031728,
+    "p90_m": 0.6916435903111046,
+    "final_error_m": 0.20218738689653357,
+    "heading_rmse_deg": 5.587265209318055,
+    "common_grid_rmse_m": 0.3809529429822043
+  },
+  "fused": {
+    "availability": 1.0,
+    "samples": 2979,
+    "rmse_m": 0.3928287849568308,
+    "median_m": 0.2622148083738448,
+    "p90_m": 0.6252909700266288,
+    "final_error_m": 0.12123215201307129,
+    "heading_rmse_deg": 3.94888390971949,
+    "common_grid_rmse_m": 0.336265524514494
+  },
+  "imu_only": {
+    "availability": 1.0,
+    "samples": 2979,
+    "rmse_m": 21.22256642366741,
+    "median_m": 14.110417367529536,
+    "p90_m": 38.06477281715982,
+    "final_error_m": 40.30542740717248,
+    "heading_rmse_deg": 15.122786292944708,
+    "common_grid_rmse_m": 21.955859069421322
+  },
+  "diagnostics": {
+    "position_nees_mean": 0.9740708972161698,
+    "position_95pct_ellipse_coverage": 0.998992950654582,
+    "mean_nis_before_gating": 1.0050155683117836,
+    "rejection_fraction": 0.0,
+    "late_packets": 0,
+    "rollbacks": 0,
+    "unknown_ids": 0,
+    "stale_intervals": 4,
+    "max_radio_gap_s": 20.063,
+    "recovery_after_45s_below_1p5m_for_2s": 0.08899999999999864,
+    "minimum_covariance_eigenvalue": 2.5289132447797455e-05,
+    "slip_detected_s": 0.5029999999999695,
+    "beacon_offsets_db": {
+      "B01": -0.5521616868735071,
+      "B02": 0.39463204568989485,
+      "B03": 0.01055235287867029,
+      "B04": -0.22123472729442387
+    },
+    "pose_searches": 1,
+    "handover_times_s": [],
+    "common_grid_availability": 0.9342061094326956
+  }
+}
