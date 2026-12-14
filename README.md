@@ -19,7 +19,7 @@
 
 An explicit Extended Kalman Filter estimates a differential-drive robot's position, heading, and gyro bias in a surveyed BLE beacon map. Run lightweight Python experiments, replay the same sensor log, run the ROS 2 nodes in Gazebo, or record real BLE data on a Raspberry Pi.
 
-All results here are **simulated**: BLE observations are generated RSSI values, not transmitted Bluetooth packets. Tools to record and calibrate real BLE data are included, but no real data yet. Beacon coordinates are known; the estimator performs localization rather than map discovery.
+All results here are **simulated**: BLE observations are generated RSSI values, not transmitted Bluetooth packets. Tools to record and calibrate real BLE data are included. A first laptop-to-Pi link check found far more RSSI spread than the simulation assumes ([details](docs/REAL_BLE.md#preliminary-check-laptop-and-pi)), but no distance survey has been recorded yet. Beacon coordinates are known; the estimator performs localization rather than map discovery.
 
 ## Features
 

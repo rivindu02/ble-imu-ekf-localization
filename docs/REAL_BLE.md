@@ -1,6 +1,6 @@
 # Real BLE data
 
-All results in this repository use simulated RSSI. This guide records real RSSI with the Raspberry Pi 4B's built-in Bluetooth, fits the path-loss model to it, and runs the filter on the robot. No real data is included yet.
+All results in this repository use simulated RSSI. This guide records real RSSI with the Raspberry Pi 4B's built-in Bluetooth, fits the path-loss model to it, and runs the filter on the robot. No real survey has been recorded yet; one short check with a laptop as the beacon is described at the end.
 
 ## 1. Hardware and software
 
@@ -9,6 +9,15 @@ All results in this repository use simulated RSSI. This guide records real RSSI 
 - `pip install bleak` on the Pi. BlueZ is part of Raspberry Pi OS and Ubuntu.
 
 Map each beacon to an ID with its address or advertised name, as in `config/ble_beacons.example.json`. Run `bluetoothctl scan on` to find addresses. Beacons that change their address need the name entry.
+
+Phones, laptops and earbuds nearby do not work as beacons by themselves: they advertise from random addresses that change about every 15 minutes, without a name. Use dedicated beacons, ESP32 boards advertising a fixed name, or one of these:
+
+- **A Linux laptop:** `scripts/advertise_ble_beacon.sh beacon-01` advertises every 100 ms from the adapter's public address until Ctrl+C. Map it by that address.
+- **An iPhone:** an app such as LightBlue (virtual device) advertises a fixed name while the app is open and the screen is on; iOS stops in the background. The address is random, so map it by name. Keep the phone flat in the same place, because grip and case change RSSI.
+
+Two such beacons are enough to fit and test the path-loss model, but a localization run needs at least three fixed beacons.
+
+On the Pi, check that Bluetooth is on before scanning: `bluetoothctl show` must say `Powered: yes`. If it says `off-blocked`, run `sudo rfkill unblock bluetooth` and `bluetoothctl power on`. Install bleak in its own environment: `python3 -m venv ~/ble-survey/venv && ~/ble-survey/venv/bin/pip install bleak`.
 
 ## 2. Survey
 
@@ -46,3 +55,14 @@ ros2 launch ble_imu_localization robot.launch.py \
 The fusion node needs your IMU driver's `sensor_msgs/Imu` and your wheel driver's `geometry_msgs/TwistStamped`, with speed in `linear.x` and yaw rate in `angular.z`. Header stamps must be acquisition times on one clock. Keep the robot still for 2 s after starting. The beacon IDs in the calibration and in `config/localization.json` must match.
 
 With `record_dir` set, the node saves every event, so the run can be replayed offline with the same filter. Scoring needs ground truth from an independent source, such as floor marks at known points or a motion-capture system.
+
+## Preliminary check: laptop and Pi
+
+On 14 December 2026 a Raspberry Pi 4B (Debian 13, BlueZ, bleak 3.1.0) received a Linux laptop advertising with the same `bluetoothctl` commands as `scripts/advertise_ble_beacon.sh`, at about 1 m by eye. This was a link test, not a survey: the distance was not measured and the raw packets were not kept.
+
+| Scan | Packets | Rate | Median RSSI | 10th–90th percentile | Range |
+|---|---:|---:|---:|---:|---:|
+| 20 s | 134 | 6.7 /s | −52 dBm | — | −99 to −43 dBm (sd 11.1 dB) |
+| 20 s | 117 | 5.8 /s | −52 dBm | −68 to −44 dBm | lowest bin −100 to −96 dBm |
+
+The address stayed fixed; the local name appeared in only some packets, so beacons are identified by address. RSSI fell into two clusters, around −45 and −60 to −70 dBm, probably because the three advertising channels see different reflections. The spread is far larger than the 2 dB that the simulated `nominal` scenario assumes, closer to `noisy_rssi`. A survey at measured distances is needed before drawing conclusions; the steps above are ready for it.
