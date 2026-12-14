@@ -1,0 +1,6 @@
+{
+  "B01": {"address": "AA:BB:CC:DD:EE:01"},
+  "B02": {"address": "AA:BB:CC:DD:EE:02"},
+  "B03": {"name": "beacon-03"},
+  "B04": {"name": "beacon-04"}
+}

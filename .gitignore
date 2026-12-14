@@ -22,3 +22,11 @@ data/simulated/calibration/samples.json
 *.pdf
 *.docx
 results/**/trajectory.png
+
+# ROS 2 workspace build output
+build/
+install/
+log/
+build.lock
+results/**/truth_absolute.csv
+results/localization/gazebo_trials/*/

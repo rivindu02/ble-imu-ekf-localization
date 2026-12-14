@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Generate, calibrate, replay, compare and plot simulated localization."""
 import argparse
+import copy
 import csv
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import platform
@@ -16,7 +18,7 @@ from localization.events import load_config,estimator_config,write_json,write_ev
 from localization.simulation import generate,SCENARIOS,ROUTES
 from localization.calibration import generate_samples,fit
 from localization.replay import replay,MODES
-from localization.evaluation import metrics
+from localization.evaluation import metrics,engine_summary
 
 
 def calibration(c):
@@ -34,7 +36,7 @@ def run(c,cal,seed,scenario,route,save=False):
     if scenario=='overconfident':
         for b in effective['beacons'].values(): b['variance_dbm2']*=.04
     times,states,cov,engine=replay(ec,effective,events,truth[:,0])
-    scored=metrics(times,states,cov,truth,engine)
+    scored=metrics(times,states,cov,truth,engine_summary(engine))
     manifest={'schema_version':1,'run_id':f'{scenario}_{route}_{seed}', 'seed':seed,
               'scenario':scenario,'route':route,'config':actual,'calibration_hash':fingerprint(effective),
               'clock':'simulated_seconds','status':'complete','python':platform.python_version(),
@@ -84,6 +86,72 @@ def recovery_experiment(c,cal,trials):
         'source_hash':source_hash(),'summary':summary,'trials':rows})
 
 
+ENDURANCE_SCENARIOS=['nominal','miscalibration','noisy_rssi','nlos']
+ENDURANCE_ROUTES=['rectangle','figure_eight']
+ENDURANCE_MODES=['wheel_only','wheel_imu','ble_wheel','fused']
+CHECKPOINTS_MIN=[1,5,10,20,30]
+
+
+def endurance_trial(args):
+    """One long run: RMSE, and mean error in the minute ending at each checkpoint."""
+    c,cal,seed,scenario,route,duration=args
+    c=copy.deepcopy(c); c['duration_s']=duration
+    actual,events,truth=generate(c,seed,scenario,route)
+    times,states,_,engine=replay(estimator_config(actual),cal,events,truth[:,0])
+    gt=np.column_stack([np.interp(times,truth[:,0],truth[:,j]) for j in [1,2]])
+    row={'scenario':scenario,'route':route,'seed':seed,'duration_s':duration,'slip_detected_s':engine.slip_time,
+         'pose_searches':engine.recovery.searches if engine.recovery else 0,'modes':{}}
+    curve_t=np.arange(0,duration+1,10.)
+    for mode in ENDURANCE_MODES:
+        e=np.linalg.norm(states[mode][:,:2]-gt,axis=1)
+        row['modes'][mode]={'rmse_m':float(np.sqrt(np.mean(e**2))),'max_m':float(e.max()),
+            'error_at_min':{str(m):float(np.mean(e[(times>60*m-60)&(times<=60*m)])) for m in CHECKPOINTS_MIN if 60*m<=duration},
+            'curve_m':np.interp(curve_t,times,e).round(4).tolist()}
+    return row
+
+
+def endurance_experiment(c,cal,trials,duration):
+    jobs=[(c,cal,seed,scenario,route,duration) for route in ENDURANCE_ROUTES
+          for scenario in ENDURANCE_SCENARIOS for seed in range(7,7+trials)]
+    context=multiprocessing.get_context('fork' if 'fork' in multiprocessing.get_all_start_methods() else None)
+    start=time.time()
+    with context.Pool() as pool:
+        rows=pool.map(endurance_trial,jobs,chunksize=1)
+    summary=[]
+    for route in ENDURANCE_ROUTES:
+        for scenario in ENDURANCE_SCENARIOS:
+            group=[r for r in rows if r['route']==route and r['scenario']==scenario]
+            entry={'scenario':scenario,'route':route,'trials':len(group),'modes':{}}
+            for mode in ENDURANCE_MODES:
+                m=[r['modes'][mode] for r in group]
+                entry['modes'][mode]={'rmse_mean_m':float(np.mean([x['rmse_m'] for x in m])),
+                    'rmse_sd_m':float(np.std([x['rmse_m'] for x in m],ddof=1)) if len(m)>1 else 0.,
+                    'error_at_min_mean_m':{k:float(np.mean([x['error_at_min'][k] for x in m])) for k in m[0]['error_at_min']},
+                    'fused_better_trials':sum(r['modes']['fused']['rmse_m']<r['modes'][mode]['rmse_m'] for r in group)}
+            summary.append(entry); print(json.dumps({k:entry[k] for k in ['scenario','route']}|{
+                mode:round(entry['modes'][mode]['rmse_mean_m'],3) for mode in ENDURANCE_MODES}),flush=True)
+    out=ROOT/'results/localization'
+    write_json(out/'endurance.json',{'status':'complete','seed_range':[7,6+trials],'duration_s':duration,
+        'source_hash':source_hash(),'elapsed_s':time.time()-start,'summary':summary,'trials':rows})
+    plot_endurance(out/'endurance.png',rows,duration)
+
+
+def plot_endurance(path,rows,duration):
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    colors={'wheel_only':'#d97706','wheel_imu':'#a16207','ble_wheel':'#8b5cf6','fused':'#2563eb'}
+    fig,axes=plt.subplots(1,len(ENDURANCE_SCENARIOS),figsize=(16,4),sharey=True,layout='constrained')
+    curve_t=np.arange(0,duration+1,10.)/60
+    for ax,scenario in zip(axes,ENDURANCE_SCENARIOS):
+        group=[r for r in rows if r['scenario']==scenario and r['route']=='rectangle']
+        for mode in ENDURANCE_MODES:
+            ax.plot(curve_t,np.median([r['modes'][mode]['curve_m'] for r in group],axis=0),color=colors[mode],label=mode)
+        ax.set(title=f'{scenario}, rectangle',xlabel='Time (min)',yscale='log')
+    axes[0].set_ylabel('Median position error (m)'); axes[0].legend(fontsize=8)
+    fig.savefig(path,dpi=130); plt.close(fig)
+
+
 def source_hash():
     files=sorted((ROOT/'src/localization').glob('*.py'))+[Path(__file__)]
     return fingerprint({p.name:p.read_text() for p in files})
@@ -130,11 +198,12 @@ def aggregate(rows):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['calibrate','run','batch','recovery','replay'])
+    p.add_argument('command',choices=['calibrate','run','batch','recovery','endurance','replay'])
     p.add_argument('--config',type=Path,default=ROOT/'config/localization.json')
     p.add_argument('--seed',type=int,default=7); p.add_argument('--trials',type=int,default=20)
     p.add_argument('--scenario',choices=SCENARIOS,default='nominal'); p.add_argument('--route',choices=ROUTES,default='rectangle')
     p.add_argument('--run-dir',type=Path); p.add_argument('--all-routes',action='store_true')
+    p.add_argument('--duration',type=float,default=1800,help='endurance run length in seconds')
     args=p.parse_args(); c=load_config(args.config)
     if args.command=='replay':
         if not args.run_dir: p.error('--run-dir required')
@@ -150,6 +219,7 @@ def main():
         row=run(c,cal,args.seed,args.scenario,args.route,True); print(json.dumps(row,indent=2)); return
     if args.trials<1: p.error('--trials must be positive')
     if args.command=='recovery': recovery_experiment(c,cal,args.trials); return
+    if args.command=='endurance': endurance_experiment(c,cal,args.trials,args.duration); return
     rows=[]; start=time.time()
     cases=[(s,'rectangle') for s in SCENARIOS]
     if args.all_routes: cases += [('nominal',r) for r in ROUTES if r!='rectangle']

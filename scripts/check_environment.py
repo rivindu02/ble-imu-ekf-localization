@@ -12,9 +12,9 @@ p=argparse.ArgumentParser(); p.add_argument('--output',type=Path); a=p.parse_arg
 result={'python':sys.version,'executable':sys.executable,'platform':platform.platform(),
         'os_release':Path('/etc/os-release').read_text(),
         'modules':{m:importlib.util.find_spec(m) is not None for m in ['numpy','matplotlib','rclpy']},
-        'commands':{m:shutil.which(m) for m in ['gzserver','gzclient','ros2','rviz2','distrobox']}}
-if shutil.which('gzserver'):
-    r=subprocess.run(['gzserver','--version'],capture_output=True,text=True,timeout=10)
+        'commands':{m:shutil.which(m) for m in ['ign','ros2','colcon','rviz2']}}
+if shutil.which('ign'):
+    r=subprocess.run(['ign','gazebo','--versions'],capture_output=True,text=True,timeout=10)
     result['gazebo_version']=r.stdout+r.stderr
 print(json.dumps(result,indent=2))
 if a.output:

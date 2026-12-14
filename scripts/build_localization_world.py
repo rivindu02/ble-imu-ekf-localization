@@ -1,38 +1,110 @@
 #!/usr/bin/env python3
-"""Build a self-contained BLE/IMU world from the robot template."""
+"""Write the Gazebo (Ignition Fortress) world from config/localization.json.
+
+The world has a differential-drive robot with a native IMU, wheel odometry from the
+diff-drive system, a separate ground-truth odometry publisher for evaluation only,
+and the surveyed beacon positions as green spheres. No downloaded models.
+"""
 import json
 from pathlib import Path
-import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'ros2/ble_imu_localization/worlds/localization_lab.sdf'
 c=json.loads((ROOT/'config/localization.json').read_text())
-tree=ET.parse(ROOT/'gazebo/robot_base.sdf'); world=tree.getroot().find('world')
-world.set('name','localization_lab')
-for ns in world.findall('.//namespace'): ns.text='/localization_demo'
-robot=world.find("model[@name='localization_robot']"); robot.set('name','localization_robot')
-# Put the native sensor at the robot center with aligned body axes.
-base=robot.find("link[@name='base_link']")
-sensor=ET.SubElement(base,'sensor',name='imu_sensor',type='imu')
-for tag,value in [('always_on','true'),('update_rate','50'),('pose','0 0 0 0 0 0')]: ET.SubElement(sensor,tag).text=value
-imu=ET.SubElement(sensor,'imu')
-for kind,std in [('angular_velocity',c['imu']['gyro_sigma_radps']),('linear_acceleration',c['imu']['accel_sigma_mps2'])]:
-    parent=ET.SubElement(imu,kind)
-    for axis in ['x','y','z']:
-        noise=ET.SubElement(ET.SubElement(parent,axis),'noise',type='gaussian')
-        ET.SubElement(noise,'mean').text='0'; ET.SubElement(noise,'stddev').text=str(std)
-plugin=ET.SubElement(sensor,'plugin',name='native_imu',filename='libgazebo_ros_imu_sensor.so')
-ros=ET.SubElement(plugin,'ros'); ET.SubElement(ros,'namespace').text='/localization_demo'
-ET.SubElement(ros,'remapping').text='~/out:=imu_native'
-ET.SubElement(plugin,'frame_name').text='base_link'
-ET.SubElement(plugin,'initial_orientation_as_reference').text='false'
-for b in c['beacons']:
-    model=ET.SubElement(world,'model',name='beacon_'+b['id']); ET.SubElement(model,'static').text='true'
-    ET.SubElement(model,'pose').text=' '.join(map(str,b['xyz']))+' 0 0 0'
-    link=ET.SubElement(model,'link',name='beacon')
-    for kind in ['visual','collision']:
-        item=ET.SubElement(link,kind,name=kind); geometry=ET.SubElement(item,'geometry')
-        ET.SubElement(ET.SubElement(geometry,'sphere'),'radius').text='.12'
-        if kind=='visual':
-            material=ET.SubElement(item,'material'); ET.SubElement(material,'ambient').text='0.1 0.7 0.4 1'; ET.SubElement(material,'diffuse').text='0.1 0.7 0.4 1'
-# Floor grid in RViz provides the surveyed room frame. No downloaded models.
-ET.indent(tree,space='  '); tree.write(ROOT/'gazebo/localization_lab.world',encoding='unicode',xml_declaration=True)
-print(ROOT/'gazebo/localization_lab.world')
+WHEEL_RADIUS=.1
+
+
+def noise(sigma):
+    return ''.join(f'<{axis}><noise type="gaussian"><mean>0</mean><stddev>{sigma}</stddev></noise></{axis}>' for axis in 'xyz')
+
+
+def box(name,size,pose,color):
+    return f'''<visual name="{name}"><pose>{pose}</pose><geometry><box><size>{size}</size></box></geometry>
+          <material><ambient>{color}</ambient><diffuse>{color}</diffuse></material></visual>'''
+
+
+def wheel(side,y):
+    return f'''
+      <link name="{side}_wheel">
+        <pose>0 {y} 0 -1.5707963 0 0</pose>
+        <inertial><mass>0.3</mass><inertia><ixx>0.001</ixx><iyy>0.001</iyy><izz>0.001</izz></inertia></inertial>
+        <collision name="c"><geometry><cylinder><radius>{WHEEL_RADIUS}</radius><length>0.05</length></cylinder></geometry>
+          <surface><friction><ode><mu>1</mu><mu2>1</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><cylinder><radius>{WHEEL_RADIUS}</radius><length>0.05</length></cylinder></geometry>
+          <material><ambient>0.05 0.05 0.05 1</ambient><diffuse>0.05 0.05 0.05 1</diffuse></material></visual>
+      </link>
+      <joint name="{side}_joint" type="revolute">
+        <parent>base_link</parent><child>{side}_wheel</child>
+        <axis><xyz>0 0 1</xyz><limit><lower>-1e16</lower><upper>1e16</upper></limit></axis>
+      </joint>'''
+
+
+def caster(name,x):
+    return f'''
+      <link name="{name}">
+        <pose>{x} 0 -0.05 0 0 0</pose>
+        <inertial><mass>0.1</mass><inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.0001</izz></inertia></inertial>
+        <collision name="c"><geometry><sphere><radius>0.05</radius></sphere></geometry>
+          <surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><sphere><radius>0.05</radius></sphere></geometry></visual>
+      </link>
+      <joint name="{name}_joint" type="fixed"><parent>base_link</parent><child>{name}</child></joint>'''
+
+
+beacons=''.join(f'''
+    <model name="beacon_{b['id']}">
+      <static>true</static>
+      <pose>{' '.join(map(str,b['xyz']))} 0 0 0</pose>
+      <link name="beacon"><visual name="v"><geometry><sphere><radius>0.12</radius></sphere></geometry>
+        <material><ambient>0.1 0.7 0.4 1</ambient><diffuse>0.1 0.7 0.4 1</diffuse></material></visual></link>
+    </model>''' for b in c['beacons'])
+x,y,yaw=c['start']
+world=f'''<?xml version="1.0"?>
+<!-- Generated by scripts/build_localization_world.py from config/localization.json. -->
+<sdf version="1.9">
+  <world name="localization_lab">
+    <physics name="1ms" type="ignored"><max_step_size>0.001</max_step_size><real_time_factor>1.0</real_time_factor></physics>
+    <plugin filename="ignition-gazebo-physics-system" name="ignition::gazebo::systems::Physics"/>
+    <plugin filename="ignition-gazebo-scene-broadcaster-system" name="ignition::gazebo::systems::SceneBroadcaster"/>
+    <plugin filename="ignition-gazebo-user-commands-system" name="ignition::gazebo::systems::UserCommands"/>
+    <plugin filename="ignition-gazebo-imu-system" name="ignition::gazebo::systems::Imu"/>
+    <gravity>0 0 -9.81</gravity>
+    <scene><ambient>0.6 0.6 0.6 1</ambient><background>0.85 0.9 0.95 1</background></scene>
+    <light name="sun" type="directional"><pose>0 0 10 0 0 0</pose><diffuse>0.8 0.8 0.8 1</diffuse>
+      <direction>-0.5 0.1 -1</direction><cast_shadows>true</cast_shadows></light>
+    <model name="floor">
+      <static>true</static>
+      <link name="floor_link">
+        <collision name="c"><geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry></collision>
+        <visual name="v"><geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry>
+          <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="localization_robot">
+      <pose>{x} {y} 0.11 0 0 {yaw}</pose>
+      <link name="base_link">
+        <inertial><mass>3</mass><inertia><ixx>0.06</ixx><iyy>0.08</iyy><izz>0.1</izz></inertia></inertial>
+        <collision name="body"><pose>0 0 0.09 0 0 0</pose><geometry><box><size>0.45 0.30 0.12</size></box></geometry></collision>
+        {box('body','0.45 0.30 0.12','0 0 0.09 0 0 0','0.1 0.3 0.9 1')}
+        {box('heading','0.10 0.06 0.03','0.22 0 0.17 0 0 0','1 0.2 0 1')}
+        <sensor name="imu" type="imu">
+          <always_on>true</always_on><update_rate>50</update_rate><topic>imu</topic>
+          <imu><angular_velocity>{noise(c['imu']['gyro_sigma_radps'])}</angular_velocity>
+            <linear_acceleration>{noise(c['imu']['accel_sigma_mps2'])}</linear_acceleration></imu>
+        </sensor>
+      </link>{wheel('left',c['track_m']/2)}{wheel('right',-c['track_m']/2)}{caster('front_caster',.17)}{caster('back_caster',-.17)}
+      <plugin filename="ignition-gazebo-diff-drive-system" name="ignition::gazebo::systems::DiffDrive">
+        <left_joint>left_joint</left_joint><right_joint>right_joint</right_joint>
+        <wheel_separation>{c['track_m']}</wheel_separation><wheel_radius>{WHEEL_RADIUS}</wheel_radius>
+        <odom_publish_frequency>10</odom_publish_frequency><max_linear_acceleration>2</max_linear_acceleration>
+        <topic>/model/localization_robot/cmd_vel</topic><odom_topic>/model/localization_robot/wheel_odometry</odom_topic>
+        <frame_id>odom</frame_id><child_frame_id>base_link</child_frame_id>
+      </plugin>
+      <plugin filename="ignition-gazebo-odometry-publisher-system" name="ignition::gazebo::systems::OdometryPublisher">
+        <odom_frame>map</odom_frame><robot_base_frame>base_link</robot_base_frame><dimensions>2</dimensions>
+        <odom_publish_frequency>20</odom_publish_frequency><odom_topic>/model/localization_robot/ground_truth</odom_topic>
+      </plugin>
+    </model>{beacons}
+  </world>
+</sdf>
+'''
+OUT.parent.mkdir(parents=True,exist_ok=True); OUT.write_text(world); print(OUT)

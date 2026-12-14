@@ -37,7 +37,7 @@ All methods use the same recorded events. Errors are computed in the configured 
 - `gyro_bias`: increased initial bias, handled by stationary calibration.
 - `wheel_slip`: encoder/ground-motion mismatch over a defined interval.
 - `miscalibration`: systematic RSSI offset after calibration.
-- `delayed_packets`: delayed observations, dropped and counted by the causal engine.
+- `delayed_packets`: 30% of radio packets arrive 0.6 s late; the engine merges them by rollback.
 - `overconfident`: underestimated process/measurement uncertainty.
 
 Filter and recovery parameters were tuned on development seeds 1000–1019, then frozen before running benchmark seeds 7–26. Synthetic results do not establish physical BLE accuracy.
@@ -50,18 +50,31 @@ python scripts/localization.py recovery --trials 20
 
 `recovery.json` compares the filter with and without particle-filter recovery when its configured start is wrong by 5 m, 180°, or both. Recovered means mean position error below 1.5 m in the last 10 s.
 
+## Long runs
+
+```bash
+python scripts/localization.py endurance --trials 10 --duration 1800
+```
+
+`endurance.json` holds 80 runs of 30 minutes: nominal, miscalibration, noisy RSSI and blocked signal, each on the rectangle and figure-eight routes with seeds 7–16. It stores RMSE, maximum error, the mean error in the minute ending at 1, 5, 10, 20 and 30 minutes, and an error curve sampled every 10 s. `endurance.png` plots the median curves for the rectangle. The blocked-signal attenuation still covers only 20–50 s; correlated shadowing lasts the whole run.
+
+These runs exposed wrong pose-search hand-overs under blocked signal. Raising `evidence_margin` from 8 to 12, chosen on 10-minute runs with development seeds 1000–1009, cut blocked-signal RMSE on those runs from 0.90 to 0.76 m. Wrong-start recovery on development seeds went from 30 to 29 of 30 runs (nominal). The slip detector's baseline window and threshold were chosen on the same development seeds and on the earlier Gazebo Classic recordings.
+
 ## Gazebo evidence
 
 
-A separate physics run used Ubuntu 22.04.5, Python 3.10.12, NumPy 2.2.6, ROS 2 Humble and Gazebo Classic 11.10.2. The native IMU plugin and encoder-mode drive generated sensor messages, while a separate radio generator synthesized RSSI. The saved `gazebo_outage` fixture contains the first of three completed outage runs; two runs without an outage were also completed.
+The Gazebo trials ran the ROS 2 packages in Ubuntu 22.04, ROS 2 Humble and Ignition Gazebo Fortress 6.18, with the native IMU and diff-drive wheel odometry; a separate node synthesized RSSI from ground truth.
 
 ```bash
+python3 scripts/gazebo_trials.py --trials 5 --duration 300 --long-trials 3 --long-duration 1200 --parallel 8
 python scripts/validate_localization_run.py results/localization/gazebo_outage
 ```
 
-The saved run recorded 3,893 native IMU messages, 800 encoder messages and 763 saved estimates over 80.08 s. The longest radio gap was 20.10 s. Fusion RMSE was 0.560 m, wheel-only 2.906 m, and wheel + IMU dead reckoning 0.181 m. Five runs are too few for a paired physics benchmark.
+`gazebo_trials/summary.json` holds 28 runs: five seeds each of nominal, BLE outage, 4 dB RSSI offset, wheel slip and a start 5 m and 180° off, all 300 s, plus three nominal runs of 20 minutes. All 28 completed on the first attempt. Only the summary is tracked; `gazebo_outage` is the seed-7 outage run (300 s, fused RMSE 0.393 m).
 
-Four earlier runs without the reorder hold lost 35–50% of encoder messages, because IMU callbacks overtook them by milliseconds. All five runs with the hold had zero late events. The slip detector was active for 7–12 s of each 80 s run although no slip was injected, so its threshold is sensitive in Gazebo.
+Sensor callbacks still overtake each other by milliseconds; the 0.1 s hold sorted all of them, so no run needed a rollback or dropped a late event. Earlier, with Gazebo Classic and without the hold, 35–50% of encoder messages were lost this way.
+
+Gazebo's wheel odometry has a constant yaw-rate difference of about 0.017 rad/s from the gyro. With the old slip detector, which had no baseline, this triggered slip for 7–12 s of every 80 s run. With the baseline it was active for at most 0.5 s in runs without slip, and 12.7–15.2 s of the 15 s injected slip.
 
 Ground truth is used only for sensor generation, evaluation and a separate scripted route controller. Fusion receives known beacon coordinates and a configured initial pose, but no ongoing ground-truth corrections.
 
