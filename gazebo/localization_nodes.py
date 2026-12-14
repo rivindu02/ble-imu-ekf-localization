@@ -14,7 +14,7 @@ import sys
 import time
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT/'src'))
-from localization.events import load_config,estimator_config,event,write_json,write_events,fingerprint
+from localization.events import load_config,estimator_config,event,ReorderBuffer,write_json,write_events,fingerprint
 from localization.replay import FusionEngine,MODES
 from localization.models import wrap
 from localization.evaluation import metrics
@@ -30,6 +30,7 @@ from gazebo_msgs.msg import ModelStates
 from visualization_msgs.msg import Marker,MarkerArray
 
 PREFIX='/localization_demo/'
+REORDER_HOLD_S=.1  # Callback overtaking seen in Gazebo stays below 0.06 s.
 
 
 def stamp_seconds(stamp): return stamp.sec+stamp.nanosec*1e-9
@@ -112,6 +113,7 @@ class FusionNode(Node):
     def __init__(self,c,cal,out):
         super().__init__('localization_fusion'); self.c=estimator_config(c); self.cal=cal; self.out=out
         self.engine=None; self.gyros=[]; self.events=[]; self.rows=[]; self.times=[]; self.cov=[]; self.partial=True
+        self.buffer=ReorderBuffer(REORDER_HOLD_S)
         self.create_subscription(String,PREFIX+'sensor_events',self.on_event,100)
         self.state_pub=self.create_publisher(String,PREFIX+'state',20)
         self.odom_pub=self.create_publisher(Odometry,PREFIX+'fused_odom',20)
@@ -120,7 +122,10 @@ class FusionNode(Node):
         self.markers=self.create_publisher(MarkerArray,PREFIX+'markers',10)
 
     def on_event(self,msg):
-        e=json.loads(msg.data); self.events.append(e)
+        for e in self.buffer.push(json.loads(msg.data)): self.fuse(e)
+
+    def fuse(self,e):
+        self.events.append(e)
         if e['kind']=='imu' and e['t']<2: self.gyros.append(e['payload']['gz'])
         if e['t']<2: return
         if self.engine is None:
@@ -128,11 +133,11 @@ class FusionNode(Node):
                 self.get_logger().error('Missing stationary IMU calibration; refusing fusion'); return
             self.engine=FusionEngine(self.c,self.cal,float(np.mean(self.gyros)))
         # Zero transport-latency model; receipt jitter is logged separately.
-        # Out-of-order acquisition timestamps are rejected rather than rewinding.
+        # Events later than the reorder hold are rejected rather than rewinding.
         adjusted=dict(e); adjusted['delivery_t']=max(e['t'],self.engine.delivery_time)
         self.engine.process(adjusted)
         if e['kind']!='encoder' or self.engine.time!=e['t'] or (self.times and e['t']<=self.times[-1]): return
-        states=self.engine.snapshot(e['t']); self.times.append(e['t']); self.rows.append(states); self.cov.append(self.engine.filters['fused'].P.copy())
+        states=self.engine.snapshot(e['t']); self.times.append(e['t']); self.rows.append(states); self.cov.append(self.engine.filters['fused'].pose_covariance())
         state={'t':e['t'],'x':states['fused'].tolist(),'covariance':self.cov[-1].tolist(),
                'late_packets':self.engine.late,'ble_updates':len(self.engine.filters['fused'].diagnostics)}
         output=String(); output.data=json.dumps(state); self.state_pub.publish(output)
@@ -228,7 +233,7 @@ def main():
         fusion.save(truth,complete)
         write_json(args.output_dir/'manifest.json',{'schema_version':1,'status':'complete' if complete else 'partial',
             'reason':reason,'scenario':args.scenario,'clock':'Gazebo simulation seconds','native_imu_messages':sensor.imu_count,
-            'encoder_messages':sensor.encoder_count,'duration_s':sensor.elapsed(),'gazebo_epoch_s':sensor.start,'latency_policy':'zero modeled transport delay; out-of-order acquisition events dropped; receipt times logged',
+            'encoder_messages':sensor.encoder_count,'duration_s':sensor.elapsed(),'gazebo_epoch_s':sensor.start,'latency_policy':f'zero modeled transport delay; {REORDER_HOLD_S:g} s reorder hold, later events dropped; receipt times logged',
             'seed':7,'config':c,'calibration_hash':fingerprint(cal),'python':platform.python_version(),'numpy':np.__version__,
             'source_hash':fingerprint({p.name:p.read_text() for p in sorted((ROOT/'src/localization').glob('*.py'))+[Path(__file__)]}),
             'gyro_bias_truth_available':False})

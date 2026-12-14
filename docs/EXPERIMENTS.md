@@ -40,17 +40,28 @@ All methods use the same recorded events. Errors are computed in the configured 
 - `delayed_packets`: delayed observations, dropped and counted by the causal engine.
 - `overconfident`: underestimated process/measurement uncertainty.
 
-NLOS and systematic calibration offsets produce significant failures. These remain visible in the charts and metrics. Synthetic results do not establish physical BLE accuracy.
+Filter and recovery parameters were tuned on development seeds 1000–1019, then frozen before running benchmark seeds 7–26. Synthetic results do not establish physical BLE accuracy.
+
+## Wrong start poses
+
+```bash
+python scripts/localization.py recovery --trials 20
+```
+
+`recovery.json` compares the filter with and without particle-filter recovery when its configured start is wrong by 5 m, 180°, or both. Recovered means mean position error below 1.5 m in the last 10 s.
 
 ## Gazebo evidence
 
-A separate physics run used Ubuntu 22.04.5, Python 3.10.12, NumPy 2.2.6, ROS 2 Humble and Gazebo Classic 11.10.2. The native IMU plugin and encoder-mode drive generated sensor messages, while a separate radio generator synthesized RSSI. The saved `gazebo_outage` fixture contains the completed 80.08-second run.
+
+A separate physics run used Ubuntu 22.04.5, Python 3.10.12, NumPy 2.2.6, ROS 2 Humble and Gazebo Classic 11.10.2. The native IMU plugin and encoder-mode drive generated sensor messages, while a separate radio generator synthesized RSSI. The saved `gazebo_outage` fixture contains the first of three completed outage runs; two runs without an outage were also completed.
 
 ```bash
 python scripts/validate_localization_run.py results/localization/gazebo_outage
 ```
 
-The run recorded 4,003 native IMU messages, 800 encoder messages and 693 saved estimates. The longest radio gap was 20.10 s. Fusion RMSE was 0.657 m, wheel-only 2.974 m, and wheel + IMU dead reckoning 0.416 m. This is a single outage trial, not a paired physics benchmark. The user's GUI run and application logs confirmed Gazebo/RViz startup; README animations are reconstructed from recordings.
+The saved run recorded 3,893 native IMU messages, 800 encoder messages and 763 saved estimates over 80.08 s. The longest radio gap was 20.10 s. Fusion RMSE was 0.560 m, wheel-only 2.906 m, and wheel + IMU dead reckoning 0.181 m. Five runs are too few for a paired physics benchmark.
+
+Four earlier runs without the reorder hold lost 35–50% of encoder messages, because IMU callbacks overtook them by milliseconds. All five runs with the hold had zero late events. The slip detector was active for 7–12 s of each 80 s run although no slip was injected, so its threshold is sensitive in Gazebo.
 
 Ground truth is used only for sensor generation, evaluation and a separate scripted route controller. Fusion receives known beacon coordinates and a configured initial pose, but no ongoing ground-truth corrections.
 

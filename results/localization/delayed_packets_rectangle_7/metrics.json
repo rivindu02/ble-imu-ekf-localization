@@ -31,22 +31,22 @@
   "ble_wheel": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 0.26885907694995875,
-    "median_m": 0.1957716105107054,
-    "p90_m": 0.4223497581433526,
-    "final_error_m": 0.46273057514115606,
-    "heading_rmse_deg": 5.217163140621324,
-    "common_grid_rmse_m": 0.2692155572258778
+    "rmse_m": 0.36315478063092516,
+    "median_m": 0.35106810025342244,
+    "p90_m": 0.5228239743209669,
+    "final_error_m": 0.43117579113445825,
+    "heading_rmse_deg": 6.550482442952223,
+    "common_grid_rmse_m": 0.3637574913902423
   },
   "fused": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 0.28074252412049316,
-    "median_m": 0.2389129937921593,
-    "p90_m": 0.4298966033946336,
-    "final_error_m": 0.4017792013420649,
-    "heading_rmse_deg": 4.2304441804012,
-    "common_grid_rmse_m": 0.2809836460597558
+    "rmse_m": 0.3119949654895113,
+    "median_m": 0.2709415119342166,
+    "p90_m": 0.4633512364423319,
+    "final_error_m": 0.2906252162555087,
+    "heading_rmse_deg": 4.010057465350981,
+    "common_grid_rmse_m": 0.31244874896338304
   },
   "imu_only": {
     "availability": 1.0,
@@ -59,16 +59,25 @@
     "common_grid_rmse_m": 1.796478619233078
   },
   "diagnostics": {
-    "position_nees_mean": 1.1668801844530483,
+    "position_nees_mean": 0.5919509818387438,
     "position_95pct_ellipse_coverage": 1.0,
-    "mean_nis_before_gating": 1.0182985024501212,
+    "mean_nis_before_gating": 0.9958964110104623,
     "rejection_fraction": 0.0,
     "late_packets": 336,
     "unknown_ids": 0,
     "stale_intervals": 0,
     "max_radio_gap_s": 0.6000000000000014,
     "recovery_after_45s_below_1p5m_for_2s": 0.0,
-    "minimum_covariance_eigenvalue": 2.5962488093622946e-05,
+    "minimum_covariance_eigenvalue": 2.658704993500986e-05,
+    "slip_detected_s": 0.0,
+    "beacon_offsets_db": {
+      "B01": -0.2328003570139555,
+      "B02": -0.1401535957473019,
+      "B03": 0.3572443088240788,
+      "B04": -0.608227624145742
+    },
+    "pose_searches": 1,
+    "handover_times_s": [],
     "common_grid_availability": 0.9961563100576554
   }
 }

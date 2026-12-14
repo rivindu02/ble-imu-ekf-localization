@@ -4,9 +4,10 @@ Events arrive in delivery order. Zero reorder-buffer policy: late observations a
 rejected and counted. No future sample is used for motion prediction.
 """
 import numpy as np
-from .ekf import LocalizationEKF
+from .ekf import LocalizationEKF, POSE
 from .models import motion, rssi_model, wrap
 from .events import validate
+from .recovery import Recovery
 
 MODES = ['wheel_only','wheel_imu','ble_only','ble_wheel','fused','imu_only']
 
@@ -19,7 +20,8 @@ class FusionEngine:
         self.time=None; self.delivery_time=-1.; self.motion_inputs={}; self.late=0; self.unknown=0; self.stale=0
         self.latest_ble={}; self.ble_position=np.array(c['start'][:2],float); self.ble_valid=False
         self.imu_pose=np.array(c['start'],float); self.imu_velocity=np.zeros(2); self.bias0=bias0
-        self.accepted_ble_times=[]
+        self.accepted_ble_times=[]; self.yaw_disagreement=0.; self.slip_time=0.
+        self.recovery=Recovery(c,calibration,bias0) if c['recovery']['enabled'] else None
 
     def advance(self,t):
         if self.time is None:
@@ -34,15 +36,17 @@ class FusionEngine:
         valid_enc=enc is not None and t-enc[0] <= timeout
         valid_imu=imu is not None and t-imu[0] <= timeout
         speed=enc[1]['speed_mps'] if valid_enc else 0.
+        slipping=self.detect_slip(dt,enc[1],imu[1]) if valid_enc and valid_imu else False
         for name,f in self.filters.items():
             needs_imu=name in {'fused','wheel_imu'}
             valid=valid_enc and (valid_imu or not needs_imu)
             gyro=imu[1]['gz'] if needs_imu and valid_imu else (enc[1]['yaw_rate_radps'] if valid_enc else 0.)
             if valid:
-                f.predict(dt,speed,gyro)
+                f.predict(dt,speed,gyro,slipping and needs_imu)
             else:
-                # Hold state on stale controls and grow uncertainty rather than invent motion.
-                f.P += np.diag([.5,.5,.1,.001])*dt
+                f.hold(dt)
+        if self.recovery and valid_enc and valid_imu:
+            self.recovery.predict(dt,speed,imu[1]['gz'],slipping)
         if valid_imu:
             p=imu[1]; omega=p['gz']-self.bias0; mid=self.imu_pose[2]+omega*dt/2
             rot=np.array([[np.cos(mid),-np.sin(mid)],[np.sin(mid),np.cos(mid)]])
@@ -52,6 +56,15 @@ class FusionEngine:
         if not valid_enc or not valid_imu:
             self.stale += 1
         self.time=t
+
+    def detect_slip(self,dt,encoder,imu):
+        """Low-passed encoder/gyro yaw-rate disagreement. Slip without yaw change is invisible here."""
+        f=self.c['filter']
+        disagreement=encoder['yaw_rate_radps']-(imu['gz']-self.filters['fused'].x[3])
+        self.yaw_disagreement += (disagreement-self.yaw_disagreement)*min(1.,dt/f['slip_window_s'])
+        slipping=abs(self.yaw_disagreement)>f['slip_yaw_rate_radps']
+        self.slip_time += dt*slipping
+        return slipping
 
     def process(self,e):
         validate(e)
@@ -72,6 +85,8 @@ class FusionEngine:
             self.accepted_ble_times.append(e['t'])
             for name in ['ble_wheel','fused']:
                 self.filters[name].update(identity,p['rssi_dbm'],e['t'])
+            if self.recovery:
+                self.recovery.update(self.filters['fused'],identity,p['rssi_dbm'],e['t'])
             self.solve_ble(e['t'])
 
     def solve_ble(self,t):
@@ -106,7 +121,7 @@ class FusionEngine:
         self.ble_position=x[:2]; self.ble_valid=True
 
     def snapshot(self,t):
-        states={name:f.x.copy() for name,f in self.filters.items()}
+        states={name:f.x[:POSE].copy() for name,f in self.filters.items()}
         fresh=[bt for bt,_ in self.latest_ble.values() if t-bt <= self.c['filter']['ble_window_s']]
         states['ble_only']=np.array([*self.ble_position,np.nan,np.nan]) if self.ble_valid and len(fresh)>=3 else np.full(4,np.nan)
         states['imu_only']=np.r_[self.imu_pose,self.bias0]
@@ -127,5 +142,5 @@ def replay(c,calibration,events,grid):
             if e['t']>=2: engine.process(e)
         engine.advance(float(t))
         for name,state in engine.snapshot(t).items(): output[name].append(state)
-        cov.append(engine.filters['fused'].P.copy()); out_t.append(t)
+        cov.append(engine.filters['fused'].pose_covariance()); out_t.append(t)
     return np.array(out_t),{name:np.array(rows) for name,rows in output.items()},np.array(cov),engine

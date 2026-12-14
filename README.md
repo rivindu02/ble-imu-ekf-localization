@@ -23,7 +23,8 @@ This is a **simulation project**. BLE observations are generated RSSI values, no
 
 ## Features
 
-- Four-state EKF: `[x, y, yaw, gyro_bias]`.
+- EKF state: `[x, y, yaw, gyro_bias]` plus one RSSI offset per beacon.
+- Outlier down-weighting, wheel-slip detection, and particle-filter recovery from a wrong start pose.
 - Wheel-speed and gyroscope prediction with analytic Jacobians.
 - Direct RSSI correction, per-beacon calibration, NIS gating, and Joseph covariance updates.
 - Six baselines, ten sensor scenarios, and four routes.
@@ -50,7 +51,7 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-Nine focused tests cover numerical Jacobians, calibration, covariance, rejection, clocks, reproducibility, replay, and sensor outages.
+Fifteen focused tests cover numerical Jacobians, calibration, beacon offsets, slip detection, wrong-start recovery, covariance, rejection, clocks, reproducibility, replay, and sensor outages.
 
 ### 3. Run a trajectory
 
@@ -94,6 +95,7 @@ Scenarios: `nominal`, `noisy_rssi`, `nlos`, `beacon_outage`, `weak_geometry`, `g
 
 ```bash
 python scripts/localization.py batch --trials 20 --all-routes
+python scripts/localization.py recovery --trials 20
 python scripts/validate_experiments.py
 python scripts/render_media.py
 ```
@@ -161,30 +163,50 @@ Mean position RMSE across 20 nominal rectangular-route seeds; ± is the sample s
 | Wheel-only dead reckoning | 0.771 ± 0.088 m |
 | Wheel + IMU dead reckoning | 0.345 ± 0.171 m |
 | BLE-only fixes | 2.020 ± 0.096 m |
-| BLE + wheel EKF | 0.272 ± 0.050 m |
-| **BLE + wheel + IMU EKF** | **0.257 ± 0.040 m** |
+| BLE + wheel EKF | 0.319 ± 0.070 m |
+| **BLE + wheel + IMU EKF** | **0.286 ± 0.056 m** |
 | IMU-only integration diagnostic | 2.004 ± 0.836 m |
 
 ![Nominal trajectory comparison](docs/assets/trajectory.png)
 
-### Gazebo outage trial
+### Gazebo trials
 
-One completed 80.08-second physics run recorded 4,003 IMU messages, 800 encoder messages, and a 20.10-second radio gap.
+Five headless 80-second physics runs with the current filter. "Previous EKF" replays the same recorded sensor events through the earlier filter.
 
-| Method | Position RMSE |
-|---|---:|
-| Wheel-only dead reckoning | 2.974 m |
-| Wheel + IMU dead reckoning | **0.416 m** |
-| BLE + wheel EKF | 0.544 m |
-| Full fusion | 0.657 m |
+| Position RMSE (range over runs) | Outage, 3 runs | No outage, 2 runs |
+|---|---:|---:|
+| Wheel-only dead reckoning | 2.68–2.91 m | 2.53–2.87 m |
+| **Wheel + IMU dead reckoning** | **0.18–0.23 m** | **0.17–0.32 m** |
+| Full fusion, previous EKF | 0.60–0.62 m | 0.26–0.34 m |
+| Full fusion, current EKF | 0.56–0.58 m | 0.33–0.39 m |
 
-Fusion improved on wheel-only in this run; wheel + IMU dead reckoning performed best. These physics results are separate from the paired kinematic benchmark.
+Fusion beat wheel-only in every run; wheel + IMU dead reckoning performed best over this short distance. These physics results are separate from the paired kinematic benchmark. The saved fixture is the first outage run (3,893 IMU messages, 800 encoder messages, 20.10-second radio gap).
 
 ![Gazebo trajectory and error during the outage](docs/assets/gazebo-outage.png)
 
 ### Failure cases matter
 
-RSSI bias can overwhelm the calibrated observation model. NLOS and miscalibration scenarios retain those failures in the results rather than assuming fusion always wins. All accuracy values are synthetic and do not predict physical BLE accuracy.
+| Scenario (rectangular route, 20 seeds) | Wheel + IMU only | Previous EKF | Current EKF |
+|---|---:|---:|---:|
+| RSSI 4 dB off (`miscalibration`) | 0.345 m | 9.987 m | **0.286 m** |
+| Blocked signal (`nlos`) | 0.345 m | 6.924 m | 0.681 m |
+| `wheel_slip` | 1.841 m | 0.571 m | **0.384 m** |
+| `beacon_outage` | 0.345 m | 0.342 m | **0.321 m** |
+| `nominal` | 0.345 m | **0.257 m** | 0.286 m |
+| `delayed_packets` | 0.345 m | **0.289 m** | 0.314 m |
+| `weak_geometry` | 0.345 m | **0.258 m** | 0.369 m |
+| `noisy_rssi` | **0.345 m** | 0.687 m | 0.859 m |
+| `overconfident` | **0.345 m** | 0.763 m | 0.890 m |
+
+Runs recovered from a wrong configured start (mean error below 1.5 m in the last 10 s):
+
+| Start error | Nominal: without / with search | 4 dB offset: without / with | Blocked signal: without / with |
+|---|---:|---:|---:|
+| 5 m | 8 / 17 of 20 | 8 / 17 of 20 | 1 / 4 of 20 |
+| 180° heading | 0 / 19 of 20 | 0 / 18 of 20 | 0 / 7 of 20 |
+| Both | 5 / 20 of 20 | 7 / 19 of 20 | 6 / 10 of 20 |
+
+Estimating offsets costs some accuracy when calibration is already correct. Wheel + IMU dead reckoning still wins when the signal is blocked or much noisier than calibrated. Slip is detected only when it changes yaw rate. All accuracy values are synthetic and do not predict physical BLE accuracy.
 
 ![All paired scenario comparisons with standard-deviation bars](docs/assets/scenarios.png)
 
@@ -228,3 +250,7 @@ python scripts/build_localization_world.py
 ```
 
 Generated local logs, virtual environments, and transient Gazebo runs are ignored by Git. The original EKF-SLAM project is maintained separately at [rivindu02/ekf-slam-simulation](https://github.com/rivindu02/ekf-slam-simulation).
+
+## License
+
+[MIT](LICENSE)

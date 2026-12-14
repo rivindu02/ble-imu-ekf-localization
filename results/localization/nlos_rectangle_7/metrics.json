@@ -31,22 +31,22 @@
   "ble_wheel": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 1.0423965560440627,
-    "median_m": 0.7001634003711128,
-    "p90_m": 1.7410515806117615,
-    "final_error_m": 0.4262908141750863,
-    "heading_rmse_deg": 5.774839717310855,
-    "common_grid_rmse_m": 1.0433943540591006
+    "rmse_m": 0.7182970231767538,
+    "median_m": 0.650677158219079,
+    "p90_m": 1.0310957602341688,
+    "final_error_m": 0.5680045653162548,
+    "heading_rmse_deg": 4.234372934823879,
+    "common_grid_rmse_m": 0.7189879438138163
   },
   "fused": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 12.110514886151025,
-    "median_m": 10.100030411249644,
-    "p90_m": 18.413413212896266,
-    "final_error_m": 16.995899121994636,
-    "heading_rmse_deg": 113.89185104490952,
-    "common_grid_rmse_m": 12.12216849581185
+    "rmse_m": 2.1096723546374734,
+    "median_m": 1.7854383184132492,
+    "p90_m": 3.192033711628337,
+    "final_error_m": 1.7927883605217265,
+    "heading_rmse_deg": 10.237157588124804,
+    "common_grid_rmse_m": 2.111702409578208
   },
   "imu_only": {
     "availability": 1.0,
@@ -59,16 +59,27 @@
     "common_grid_rmse_m": 1.7964231774653647
   },
   "diagnostics": {
-    "position_nees_mean": 1830.7901308955927,
-    "position_95pct_ellipse_coverage": 0.18193465727098015,
-    "mean_nis_before_gating": 12.157852492809258,
-    "rejection_fraction": 0.2665505226480836,
+    "position_nees_mean": 37.42816117840007,
+    "position_95pct_ellipse_coverage": 0.4048686739269699,
+    "mean_nis_before_gating": 1.7877449063803437,
+    "rejection_fraction": 0.013066202090592335,
     "late_packets": 0,
     "unknown_ids": 0,
     "stale_intervals": 0,
     "max_radio_gap_s": 0.20000000000000284,
     "recovery_after_45s_below_1p5m_for_2s": null,
-    "minimum_covariance_eigenvalue": 2.563104409399751e-05,
+    "minimum_covariance_eigenvalue": 2.7156754583702857e-05,
+    "slip_detected_s": 0.0,
+    "beacon_offsets_db": {
+      "B01": 2.1640008270255406,
+      "B02": -2.101592882468001,
+      "B03": -1.437619773908462,
+      "B04": 0.8007191673611991
+    },
+    "pose_searches": 3,
+    "handover_times_s": [
+      33.6
+    ],
     "common_grid_availability": 0.9980781550288277
   }
 }

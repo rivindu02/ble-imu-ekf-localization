@@ -31,22 +31,22 @@
   "ble_wheel": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 0.2355231867044161,
-    "median_m": 0.18591036600711064,
-    "p90_m": 0.3619596752453335,
-    "final_error_m": 0.5237258220441366,
-    "heading_rmse_deg": 4.558724145534539,
-    "common_grid_rmse_m": 0.2357474057632872
+    "rmse_m": 0.3015181635841887,
+    "median_m": 0.2589856124403547,
+    "p90_m": 0.4177668701872666,
+    "final_error_m": 0.37902972028097875,
+    "heading_rmse_deg": 5.807896897015972,
+    "common_grid_rmse_m": 0.3018082405146494
   },
   "fused": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 0.2562723882235751,
-    "median_m": 0.2170770624958823,
-    "p90_m": 0.377580261626669,
-    "final_error_m": 0.49922209866087064,
-    "heading_rmse_deg": 4.480447877499772,
-    "common_grid_rmse_m": 0.25651677103018156
+    "rmse_m": 0.2796227325109607,
+    "median_m": 0.25138537978954656,
+    "p90_m": 0.3957213982051702,
+    "final_error_m": 0.3067434864859426,
+    "heading_rmse_deg": 3.8604648720867387,
+    "common_grid_rmse_m": 0.2798917332349321
   },
   "imu_only": {
     "availability": 1.0,
@@ -59,16 +59,25 @@
     "common_grid_rmse_m": 1.7964231774653647
   },
   "diagnostics": {
-    "position_nees_mean": 1.2480548488629835,
-    "position_95pct_ellipse_coverage": 0.9980781550288277,
-    "mean_nis_before_gating": 1.0339202422806515,
-    "rejection_fraction": 0.0008710801393728223,
+    "position_nees_mean": 0.6024653252453955,
+    "position_95pct_ellipse_coverage": 1.0,
+    "mean_nis_before_gating": 1.0162883156470444,
+    "rejection_fraction": 0.0017421602787456446,
     "late_packets": 0,
     "unknown_ids": 0,
     "stale_intervals": 0,
     "max_radio_gap_s": 0.20000000000000284,
     "recovery_after_45s_below_1p5m_for_2s": 0.0,
-    "minimum_covariance_eigenvalue": 2.5798438387639872e-05,
+    "minimum_covariance_eigenvalue": 2.638985416560525e-05,
+    "slip_detected_s": 0.0,
+    "beacon_offsets_db": {
+      "B01": -0.5552845081312374,
+      "B02": -0.08847666858747043,
+      "B03": 0.49666766260812334,
+      "B04": -0.3795679957555918
+    },
+    "pose_searches": 0,
+    "handover_times_s": [],
     "common_grid_availability": 0.9980781550288277
   }
 }

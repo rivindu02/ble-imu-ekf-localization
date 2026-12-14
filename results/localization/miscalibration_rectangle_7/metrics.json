@@ -31,22 +31,22 @@
   "ble_wheel": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 0.943816493247813,
-    "median_m": 0.8027886899078973,
-    "p90_m": 1.5064142875096327,
-    "final_error_m": 1.8490294311214417,
-    "heading_rmse_deg": 7.659124317977736,
-    "common_grid_rmse_m": 0.9447022698343311
+    "rmse_m": 0.30013511442722995,
+    "median_m": 0.25736434116219065,
+    "p90_m": 0.41459504608712194,
+    "final_error_m": 0.3780037008074076,
+    "heading_rmse_deg": 5.7928930622882655,
+    "common_grid_rmse_m": 0.3004212002850595
   },
   "fused": {
     "availability": 1.0,
     "samples": 1561,
-    "rmse_m": 1.180266157011772,
-    "median_m": 0.7125225052578538,
-    "p90_m": 2.0453532016018876,
-    "final_error_m": 0.5806142683561324,
-    "heading_rmse_deg": 19.26047480997034,
-    "common_grid_rmse_m": 1.1813839726443642
+    "rmse_m": 0.2779709071124204,
+    "median_m": 0.2511240085272666,
+    "p90_m": 0.39478496690644066,
+    "final_error_m": 0.3057749459108626,
+    "heading_rmse_deg": 3.8532631482539896,
+    "common_grid_rmse_m": 0.2782354459420933
   },
   "imu_only": {
     "availability": 1.0,
@@ -59,16 +59,25 @@
     "common_grid_rmse_m": 1.7964231774653647
   },
   "diagnostics": {
-    "position_nees_mean": 19.714374647132665,
-    "position_95pct_ellipse_coverage": 0.3779628443305573,
-    "mean_nis_before_gating": 5.411855358821186,
-    "rejection_fraction": 0.039198606271777,
+    "position_nees_mean": 0.5965250024288025,
+    "position_95pct_ellipse_coverage": 1.0,
+    "mean_nis_before_gating": 1.020239436391918,
+    "rejection_fraction": 0.0017421602787456446,
     "late_packets": 0,
     "unknown_ids": 0,
     "stale_intervals": 0,
     "max_radio_gap_s": 0.20000000000000284,
-    "recovery_after_45s_below_1p5m_for_2s": 3.1500000000000057,
-    "minimum_covariance_eigenvalue": 2.5869880589746096e-05,
+    "recovery_after_45s_below_1p5m_for_2s": 0.0,
+    "minimum_covariance_eigenvalue": 2.6390114776310797e-05,
+    "slip_detected_s": 0.0,
+    "beacon_offsets_db": {
+      "B01": -4.554830896363344,
+      "B02": -4.0901351214507145,
+      "B03": -3.503002038679465,
+      "B04": -4.378257808561987
+    },
+    "pose_searches": 0,
+    "handover_times_s": [],
     "common_grid_availability": 0.9980781550288277
   }
 }

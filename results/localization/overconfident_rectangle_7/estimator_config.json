@@ -13,7 +13,30 @@
     "bias_walk_radps_sqrt_s": 0.0002,
     "nis_gate": 16.0,
     "motion_timeout_s": 0.3,
-    "ble_window_s": 1.0
+    "ble_window_s": 1.0,
+    "huber_sigma": 1.5,
+    "offset_sigma_db": 4.0,
+    "offset_walk_db_sqrt_s": 0.1,
+    "offset_reopen_count": 4,
+    "slip_window_s": 1.0,
+    "slip_yaw_rate_radps": 0.025,
+    "slip_speed_sigma_mps_sqrt_s": 0.4
+  },
+  "recovery": {
+    "enabled": true,
+    "bounds_m": [
+      -4.0,
+      8.0,
+      -3.0,
+      10.0
+    ],
+    "particles": 3000,
+    "window_s": 5.0,
+    "nis_trigger": 1.5,
+    "evidence_margin": 8.0,
+    "converged_position_m": 1.0,
+    "converged_yaw_rad": 0.4,
+    "timeout_s": 40.0
   },
   "beacons": [
     {
