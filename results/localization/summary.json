@@ -5,7 +5,7 @@
     26
   ],
   "status": "complete",
-  "source_hash": "f892b2db040da4b5379f0e421b41d5858b374f1f50bd8d92ffa6653bb9b335f6",
+  "source_hash": "f323d3a85a73ad69f3097490a8e71c5c7d06b9c14d86aa068d8e554b08ed8254",
   "summary": [
     {
       "scenario": "beacon_outage",
@@ -33,8 +33,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.32118486827279613,
-          "rmse_sd_m": 0.05770870103112049,
+          "rmse_mean_m": 0.32067795033982466,
+          "rmse_sd_m": 0.05691929266927164,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -60,18 +60,18 @@
           "availability_mean": 1.0
         },
         "ble_only": {
-          "rmse_mean_m": 2.066211340855614,
-          "rmse_sd_m": 0.1605601723108426,
-          "availability_mean": 0.9948430493273541
+          "rmse_mean_m": 2.0363880500258316,
+          "rmse_sd_m": 0.1465135196885273,
+          "availability_mean": 0.9962844330557334
         },
         "ble_wheel": {
-          "rmse_mean_m": 0.33926717500317616,
-          "rmse_sd_m": 0.07972995436694554,
+          "rmse_mean_m": 0.32108919835118527,
+          "rmse_sd_m": 0.07113171749728342,
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.3139428647314164,
-          "rmse_sd_m": 0.06177381524891522,
+          "rmse_mean_m": 0.28653957353090087,
+          "rmse_sd_m": 0.05543260542918019,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -107,8 +107,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.28637481068263104,
-          "rmse_sd_m": 0.05582708488969585,
+          "rmse_mean_m": 0.28573076512343354,
+          "rmse_sd_m": 0.054779363627262885,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -144,8 +144,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.2861758976066582,
-          "rmse_sd_m": 0.05595776092875379,
+          "rmse_mean_m": 0.2855291688435583,
+          "rmse_sd_m": 0.05493651051694723,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -181,8 +181,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.680856227414866,
-          "rmse_sd_m": 0.3624499852302852,
+          "rmse_mean_m": 0.6175706557810501,
+          "rmse_sd_m": 0.15006603337526603,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -218,8 +218,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.8591259683099741,
-          "rmse_sd_m": 0.32178313132349423,
+          "rmse_mean_m": 0.8575439046946951,
+          "rmse_sd_m": 0.31919247367594006,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -255,8 +255,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.2553822646540397,
-          "rmse_sd_m": 0.042118346787971085,
+          "rmse_mean_m": 0.2556518016605916,
+          "rmse_sd_m": 0.04258944651990738,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -292,8 +292,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.2863748106826312,
-          "rmse_sd_m": 0.055827084889695774,
+          "rmse_mean_m": 0.28573076512343365,
+          "rmse_sd_m": 0.0547793636272628,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -329,8 +329,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.15024569595699366,
-          "rmse_sd_m": 0.049642042911708,
+          "rmse_mean_m": 0.14931494286673824,
+          "rmse_sd_m": 0.05009870272481097,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -366,8 +366,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.25441098259083744,
-          "rmse_sd_m": 0.06427514331032258,
+          "rmse_mean_m": 0.25402475600778274,
+          "rmse_sd_m": 0.06436491985494606,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -403,8 +403,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.8902934774213443,
-          "rmse_sd_m": 0.5309402405154401,
+          "rmse_mean_m": 0.9123908918263771,
+          "rmse_sd_m": 0.5492663206082995,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -440,8 +440,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.3693825293848966,
-          "rmse_sd_m": 0.18734892000489506,
+          "rmse_mean_m": 0.36934599017892955,
+          "rmse_sd_m": 0.18736855460837334,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -477,8 +477,8 @@
           "availability_mean": 1.0
         },
         "fused": {
-          "rmse_mean_m": 0.38412288288558316,
-          "rmse_sd_m": 0.06811763031382394,
+          "rmse_mean_m": 0.3835112691126453,
+          "rmse_sd_m": 0.06700209600516158,
           "availability_mean": 1.0
         },
         "imu_only": {
@@ -489,5 +489,5 @@
       }
     }
   ],
-  "elapsed_s": 397.1578347682953
+  "elapsed_s": 1580.3183119297028
 }

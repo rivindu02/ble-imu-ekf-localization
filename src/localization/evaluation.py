@@ -3,7 +3,17 @@ import numpy as np
 from .models import wrap
 
 
-def metrics(times,states,cov,truth,engine):
+def engine_summary(engine):
+    """Everything metrics() needs from a finished engine, as plain JSON values."""
+    return {'innovations':engine.filters['fused'].diagnostics,'accepted_ble_times':list(engine.accepted_ble_times),
+            'late_packets':engine.late,'rollbacks':engine.rollbacks,'unknown_ids':engine.unknown,
+            'stale_intervals':engine.stale,'slip_detected_s':float(engine.slip_time),
+            'beacon_offsets_db':engine.filters['fused'].offsets(),
+            'pose_searches':engine.recovery.searches if engine.recovery else 0,
+            'handover_times_s':list(engine.recovery.handovers) if engine.recovery else []}
+
+
+def metrics(times,states,cov,truth,summary):
     gt=np.column_stack([np.interp(times,truth[:,0],truth[:,j]) for j in range(1,5)])
     result={}
     for name,x in states.items():
@@ -22,9 +32,9 @@ def metrics(times,states,cov,truth,engine):
             result[name]['common_grid_rmse_m']=float(np.sqrt(np.mean(np.sum((x[common,:2]-gt[common,:2])**2,axis=1))))
     error=states['fused'][:,:2]-gt[:,:2]
     nees=np.einsum('ni,nij,nj->n',error,np.linalg.inv(cov[:,:2,:2]),error)
-    diag=engine.filters['fused'].diagnostics
+    diag=summary['innovations']
     nis=[d['nis'] for d in diag if 'nis' in d]
-    packet_times=np.array(engine.accepted_ble_times)
+    packet_times=np.array(summary['accepted_ble_times'])
     gaps=np.diff(np.r_[times[0],packet_times,times[-1]]) if len(packet_times) else [times[-1]-times[0]]
     # Recovery: first continuous two-second interval below 1.5m after nominal outage end.
     e=np.linalg.norm(error,axis=1); recovery=None
@@ -36,12 +46,9 @@ def metrics(times,states,cov,truth,engine):
         'position_95pct_ellipse_coverage':float(np.mean(nees<=5.991)),
         'mean_nis_before_gating':float(np.mean(nis)) if nis else None,
         'rejection_fraction':float(np.mean([not d['accepted'] for d in diag])) if diag else None,
-        'late_packets':engine.late,'unknown_ids':engine.unknown,'stale_intervals':engine.stale,
+        **{k:summary[k] for k in ['late_packets','rollbacks','unknown_ids','stale_intervals']},
         'max_radio_gap_s':float(np.max(gaps)), 'recovery_after_45s_below_1p5m_for_2s':recovery,
         'minimum_covariance_eigenvalue':float(np.linalg.eigvalsh(cov).min()),
-        'slip_detected_s':float(engine.slip_time),
-        'beacon_offsets_db':engine.filters['fused'].offsets(),
-        'pose_searches':engine.recovery.searches if engine.recovery else 0,
-        'handover_times_s':engine.recovery.handovers if engine.recovery else [],
+        **{k:summary[k] for k in ['slip_detected_s','beacon_offsets_db','pose_searches','handover_times_s']},
         'common_grid_availability':float(common.mean())}
     return result

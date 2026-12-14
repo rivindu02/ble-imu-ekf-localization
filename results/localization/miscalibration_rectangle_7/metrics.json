@@ -64,6 +64,7 @@
     "mean_nis_before_gating": 1.020239436391918,
     "rejection_fraction": 0.0017421602787456446,
     "late_packets": 0,
+    "rollbacks": 0,
     "unknown_ids": 0,
     "stale_intervals": 0,
     "max_radio_gap_s": 0.20000000000000284,

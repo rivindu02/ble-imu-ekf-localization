@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "status": "complete",
+  "epoch_s": 0.011000000000000001,
+  "duration_s": 299.88899999999995,
+  "messages": {
+    "imu": 14996,
+    "encoder": 2999,
+    "ble": 4134
+  },
+  "reorder_hold_s": 0.1,
+  "max_delay_s": 1.0,
+  "initial_pose": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "calibration_hash": "6ebfda7b86544befbe051ea336e4d104b60115adc4ce1f183335fedd92746c64"
+}

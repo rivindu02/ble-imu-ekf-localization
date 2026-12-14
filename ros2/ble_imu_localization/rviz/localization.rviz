@@ -18,7 +18,7 @@ Visualization Manager:
       Name: EKF trajectory
       Enabled: true
       Topic:
-        Value: /localization_demo/fused_path
+        Value: /localization/path
         Reliability Policy: Reliable
         Durability Policy: Volatile
         History Policy: Keep Last
@@ -31,7 +31,7 @@ Visualization Manager:
       Name: Ground truth
       Enabled: true
       Topic:
-        Value: /localization_demo/truth_path
+        Value: /localization/truth_path
         Reliability Policy: Reliable
         Durability Policy: Volatile
         History Policy: Keep Last
@@ -40,24 +40,11 @@ Visualization Manager:
       Line Style: Lines
       Line Width: 0.06
       Buffer Length: 1
-    - Class: rviz_default_plugins/Path
-      Name: Wheel dead reckoning
-      Enabled: true
-      Topic:
-        Value: /localization_demo/wheel_only_path
-        Reliability Policy: Reliable
-        Durability Policy: Volatile
-        History Policy: Keep Last
-        Depth: 10
-      Color: 220; 130; 20
-      Line Style: Lines
-      Line Width: 0.06
-      Buffer Length: 1
     - Class: rviz_default_plugins/MarkerArray
       Name: Known beacons, covariance and sensor status
       Enabled: true
       Topic:
-        Value: /localization_demo/markers
+        Value: /localization/markers
         Reliability Policy: Reliable
         Durability Policy: Volatile
         History Policy: Keep Last

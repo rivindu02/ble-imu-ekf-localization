@@ -1,0 +1,9 @@
+# Parameters for the fusion node. Empty file paths use the installed copies.
+ble_imu_fusion:
+  ros__parameters:
+    reorder_hold_s: 0.1            # wait this long for sensor callbacks that overtake each other
+    stationary_calibration_s: 2.0  # robot must be still this long after the first message
+    override_initial_pose: false   # true: use initial_pose instead of the start in localization.json
+    initial_pose: [0.0, 0.0, 0.0]  # x (m), y (m), yaw (rad) in the map frame
+    map_frame: map
+    base_frame: base_link
